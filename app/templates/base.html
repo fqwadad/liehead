@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>LieHead - {{ page_title }}</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='/css/style.css') }}"
+    >
+
+    {% block extra_css %}
+    {% endblock %}
+</head>
+
+<body>
+
+    <div class="app">
+
+        <!-- 左侧导航栏 -->
+        <aside class="sidebar">
+
+            <div class="logo">
+                LieHead
+            </div>
+
+            <nav class="nav">
+
+                <a
+                    class="nav-item {% if active_page == 'dashboard' %}active{% endif %}"
+                    href="/"
+                >
+                    首页
+                </a>
+
+                <a
+                    class="nav-item {% if active_page == 'candidates' %}active{% endif %}"
+                    href="#"
+                >
+                    候选人
+                </a>
+
+                <a
+                    class="nav-item {% if active_page == 'jobs' %}active{% endif %}"
+                    href="/jobs"
+                >
+                    岗位
+                </a>
+
+                <a class="nav-item" href="#">
+                    AI 助手
+                </a>
+
+                <a class="nav-item" href="#">
+                    推荐
+                </a>
+
+                <a class="nav-item" href="#">
+                    模板中心
+                </a>
+
+                <a class="nav-item" href="#">
+                    跟进
+                </a>
+
+                <a class="nav-item" href="#">
+                    文件整理
+                </a>
+
+                <a class="nav-item" href="#">
+                    办公工具
+                </a>
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <a class="nav-item" href="#">
+                    设置
+                </a>
+
+                <div class="status">
+                    ● 本地数据
+                    <br>
+                    ● AI 未配置
+                </div>
+
+            </div>
+
+        </aside>
+
+        <!-- 每个页面不同的主体 -->
+        <main class="main-content">
+
+            {% block content %}
+            {% endblock %}
+
+        </main>
+
+    </div>
+
+    <script src="{{ url_for('static', path='/js/app.js') }}"></script>
+
+    {% block extra_js %}
+    {% endblock %}
+
+</body>
+
+</html>

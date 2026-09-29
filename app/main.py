@@ -1,0 +1,71 @@
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from app.database import Base, engine
+from app.models import Job
+from app.routers.jobs import router as jobs_router
+# 计算项目根目录：当前文件所在目录的绝对路径
+BASE_DIR = Path(__file__).resolve().parent
+# 创建 FastAPI 应用实例
+app = FastAPI(
+    title="LieHead",
+    version="1.0.0",
+)
+app.include_router(jobs_router)
+# 根据所有 Model 自动创建数据库表
+Base.metadata.create_all(bind=engine)
+# 挂载静态文件目录
+# 把 BASE_DIR/static 映射到 URL 前缀 /static
+app.mount(
+    "/static",
+    StaticFiles(directory=BASE_DIR / "static"),
+    name="static",
+)
+# 初始化 Jinja2 模板引擎，指定模板查找目录为 BASE_DIR/templates
+templates = Jinja2Templates(
+    directory=BASE_DIR / "templates"
+)
+
+# 定义首页路由：GET /
+# response_class=HTMLResponse 声明返回 HTML（便于文档展示与语义清晰）
+@app.get("/", response_class=HTMLResponse)
+async def dashboard(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={
+            "page_title": "首页",
+            "active_page": "dashboard",
+        },
+    )
+#jobs路由
+@app.get("/jobs", response_class=HTMLResponse)
+async def jobs_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="jobs.html",
+        context={
+            "page_title": "岗位",
+            "active_page": "jobs",
+        },
+    )
+@app.get("/jobs/new", response_class=HTMLResponse)
+async def job_new_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="job_new.html",
+        context={
+            "page_title": "新增岗位",
+            "active_page": "jobs",
+        },
+    )
+# 健康检查接口：GET /api/v1/health
+@app.get("/api/v1/health")
+async def health():
+    return {
+        "status": "ok",
+        "app": "LieHead",
+    }

@@ -1,0 +1,7 @@
+# LieHead 当前运行所需的直接依赖。
+# 安装命令：python -m pip install -r requirements.txt
+
+fastapi==0.141.1
+uvicorn[standard]==0.53.0
+SQLAlchemy==2.0.54
+Jinja2==3.1.6

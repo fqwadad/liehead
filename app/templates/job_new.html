@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+
+{% block content %}
+
+<header class="page-header">
+
+    <div>
+        <h1>新增岗位</h1>
+        <p>填写岗位基本信息</p>
+    </div>
+
+</header>
+
+
+<section class="panel">
+
+    <form id="job-form" class="form">
+
+        <!-- 岗位名称 -->
+        <div class="form-group">
+
+            <label for="title">
+                岗位名称 *
+            </label>
+
+            <input
+                id="title"
+                name="title"
+                type="text"
+                placeholder="例如：Java 高级开发"
+                required
+            >
+
+        </div>
+
+
+        <!-- 工作地点 -->
+        <div class="form-group">
+
+            <label for="location">
+                工作地点
+            </label>
+
+            <input
+                id="location"
+                name="location"
+                type="text"
+                placeholder="例如：上海"
+            >
+
+        </div>
+
+
+        <!-- 薪资范围 -->
+        <div class="form-group">
+
+            <label for="salary_range">
+                薪资范围
+            </label>
+
+            <input
+                id="salary_range"
+                name="salary_range"
+                type="text"
+                placeholder="例如：20K-30K"
+            >
+
+        </div>
+
+
+        <!-- 工作经验 -->
+        <div class="form-group">
+
+            <label for="experience_requirement">
+                工作经验要求
+            </label>
+
+            <input
+                id="experience_requirement"
+                name="experience_requirement"
+                type="text"
+                placeholder="例如：5年以上"
+            >
+
+        </div>
+
+
+        <!-- 学历要求 -->
+        <div class="form-group">
+
+            <label for="education_requirement">
+                学历要求
+            </label>
+
+            <input
+                id="education_requirement"
+                name="education_requirement"
+                type="text"
+                placeholder="例如：本科"
+            >
+
+        </div>
+
+
+        <!-- 关键词 -->
+        <div class="form-group">
+
+            <label for="keywords">
+                岗位关键词
+            </label>
+
+            <input
+                id="keywords"
+                name="keywords"
+                type="text"
+                placeholder="例如：Java, Spring Boot, Redis"
+            >
+
+        </div>
+
+
+        <!-- JD -->
+        <div class="form-group">
+
+            <label for="description">
+                岗位描述 JD
+            </label>
+
+            <textarea
+                id="description"
+                name="description"
+                rows="7"
+                placeholder="粘贴或填写完整岗位描述"
+            ></textarea>
+
+        </div>
+
+
+        <!-- 状态 -->
+        <div class="form-group">
+
+            <label for="status">
+                招聘状态
+            </label>
+
+            <select
+                id="status"
+                name="status"
+            >
+
+                <option value="active">
+                    招聘中
+                </option>
+
+                <option value="paused">
+                    暂停招聘
+                </option>
+
+                <option value="closed">
+                    已关闭
+                </option>
+
+            </select>
+
+        </div>
+
+
+        <!-- 备注 -->
+        <div class="form-group">
+
+            <label for="notes">
+                备注
+            </label>
+
+            <textarea
+                id="notes"
+                name="notes"
+                rows="4"
+                placeholder="其他需要记录的信息"
+            ></textarea>
+
+        </div>
+
+
+        <!-- 错误信息 -->
+        <div
+            id="form-error"
+            class="form-error"
+            style="display: none;"
+        >
+        </div>
+
+
+        <!-- 页面底部按钮 -->
+        <div class="form-actions">
+
+            <a
+                class="secondary-button"
+                href="/jobs"
+            >
+                取消
+            </a>
+
+            <button
+                id="submit-button"
+                class="primary-button"
+                type="submit"
+            >
+                保存岗位
+            </button>
+
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="{{ url_for('static', path='/js/job_new.js') }}"></script>
+
+{% endblock %}

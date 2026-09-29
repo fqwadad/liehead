@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+
+{% block content %}
+
+<header class="page-header page-header-row">
+
+    <div>
+        <h1>岗位</h1>
+        <p>管理当前招聘岗位</p>
+    </div>
+
+    <a
+    class="primary-button"
+    href="/jobs/new"
+>
+    + 新增岗位
+    </a>
+
+</header>
+
+
+<section class="panel">
+
+    <div id="jobs-loading" class="empty-state">
+        正在加载岗位……
+    </div>
+
+    <div
+        id="jobs-empty"
+        class="empty-state"
+        style="display: none;"
+    >
+        暂无岗位
+    </div>
+
+    <div
+        id="jobs-list"
+        class="jobs-list"
+    >
+    </div>
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="{{ url_for('static', path='/js/jobs.js') }}"></script>
+
+{% endblock %}

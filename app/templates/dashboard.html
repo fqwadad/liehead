@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+
+{% block content %}
+
+<header class="page-header">
+
+    <div>
+        <h1>首页</h1>
+        <p>欢迎使用 LieHead</p>
+    </div>
+
+</header>
+
+
+<section class="stats">
+
+    <div class="stat-card">
+        <span>今日待跟进</span>
+        <strong>0</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>逾期待办</span>
+        <strong>0</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>待推荐</span>
+        <strong>0</strong>
+    </div>
+
+    <div class="stat-card">
+        <span>面试中</span>
+        <strong>0</strong>
+    </div>
+
+</section>
+
+
+<section class="panel">
+
+    <h2>今日待办</h2>
+
+    <div class="empty-state">
+        暂无待办事项
+    </div>
+
+</section>
+
+{% endblock %}
