@@ -62,6 +62,21 @@ async def job_new_page(request: Request):
             "active_page": "jobs",
         },
     )
+
+
+@app.get("/jobs/{job_id}", response_class=HTMLResponse)
+async def job_detail_page(request: Request, job_id: int):
+    return templates.TemplateResponse(
+        request=request,
+        name="job_detail.html",
+        context={
+            "page_title": "岗位详情",
+            "active_page": "jobs",
+            "job_id": job_id,
+        },
+    )
+
+
 # 健康检查接口：GET /api/v1/health
 @app.get("/api/v1/health")
 async def health():

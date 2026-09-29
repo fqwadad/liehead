@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Job
-from app.schemas.job import JobCreate, JobRead
+from app.schemas.job import JobCreate, JobRead, JobUpdate
 
 
 router = APIRouter(
@@ -17,6 +17,9 @@ router = APIRouter(
     "",
     response_model=JobRead,
     status_code=201,
+    summary="新增岗位",
+    description="保存一个新的招聘岗位。岗位名称为必填项。",
+    response_description="新建后的岗位数据",
 )
 def create_job(
     job_data: JobCreate,
@@ -38,6 +41,9 @@ def create_job(
 @router.get(
     "",
     response_model=list[JobRead],
+    summary="获取岗位列表",
+    description="按创建顺序倒序返回全部岗位。",
+    response_description="岗位列表",
 )
 def list_jobs(
     db: Session = Depends(get_db),
@@ -49,3 +55,73 @@ def list_jobs(
     jobs = db.scalars(statement).all()
 
     return jobs
+
+
+@router.get(
+    "/{job_id}",
+    response_model=JobRead,
+    summary="获取岗位详情",
+    description="根据岗位 ID 获取单个岗位的完整信息。",
+    response_description="岗位详情",
+    responses={404: {"description": "岗位不存在"}},
+)
+def get_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+):
+    job = db.get(Job, job_id)
+
+    if job is None:
+        raise HTTPException(status_code=404, detail="岗位不存在")
+
+    return job
+
+
+@router.put(
+    "/{job_id}",
+    response_model=JobRead,
+    summary="更新岗位",
+    description="根据岗位 ID 更新已提交的字段；未提交的字段会保持原值。",
+    response_description="更新后的岗位数据",
+    responses={404: {"description": "岗位不存在"}},
+)
+def update_job(
+    job_id: int,
+    job_data: JobUpdate,
+    db: Session = Depends(get_db),
+):
+    job = db.get(Job, job_id)
+
+    if job is None:
+        raise HTTPException(status_code=404, detail="岗位不存在")
+
+    for field_name, value in job_data.model_dump(exclude_unset=True).items():
+        setattr(job, field_name, value)
+
+    db.commit()
+    db.refresh(job)
+
+    return job
+
+
+@router.delete(
+    "/{job_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    summary="删除岗位",
+    description="根据岗位 ID 永久删除岗位。",
+    responses={404: {"description": "岗位不存在"}},
+)
+def delete_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+):
+    job = db.get(Job, job_id)
+
+    if job is None:
+        raise HTTPException(status_code=404, detail="岗位不存在")
+
+    db.delete(job)
+    db.commit()
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

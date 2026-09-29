@@ -34,28 +34,37 @@ async function loadJobs() {
             card.innerHTML = `
                 <div class="job-card-main">
 
-                    <h3>${job.title}</h3>
+                    <h3>
+                        <a class="job-card-link" href="/jobs/${job.id}">
+                            ${escapeHtml(job.title)}
+                        </a>
+                    </h3>
 
                     <div class="job-meta">
 
                         <span>
-                            ${job.location || "地点未填写"}
+                            ${escapeHtml(job.location || "地点未填写")}
                         </span>
 
                         <span>
-                            ${job.salary_range || "薪资未填写"}
+                            ${escapeHtml(job.salary_range || "薪资未填写")}
                         </span>
 
                     </div>
 
                     <p>
-                        ${job.description || "暂无岗位描述"}
+                        ${escapeHtml(job.description || "暂无岗位描述")}
                     </p>
 
                 </div>
 
-                <div class="job-card-status">
-                    ${formatJobStatus(job.status)}
+                <div class="job-card-actions">
+                    <span class="job-card-status">
+                        ${formatJobStatus(job.status)}
+                    </span>
+                    <a class="secondary-button job-action-link" href="/jobs/${job.id}">
+                        查看 / 编辑
+                    </a>
                 </div>
             `;
 
@@ -69,6 +78,16 @@ async function loadJobs() {
 
         console.error(error);
     }
+}
+
+
+function escapeHtml(value) {
+
+    const element = document.createElement("div");
+
+    element.textContent = value;
+
+    return element.innerHTML;
 }
 
 

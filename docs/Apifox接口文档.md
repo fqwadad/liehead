@@ -105,6 +105,40 @@ Content-Type: application/json
 
 校验失败响应 `422`：请求体不符合 Schema，例如未填写 `title`。
 
+### 获取岗位详情
+
+```http
+GET /api/v1/jobs/{job_id}
+```
+
+成功响应 `200`：返回指定岗位。岗位不存在时返回 `404`。
+
+### 更新岗位
+
+```http
+PUT /api/v1/jobs/{job_id}
+Content-Type: application/json
+```
+
+请求体只需提交需要修改的字段，例如：
+
+```json
+{
+  "status": "paused",
+  "notes": "本周暂停招聘"
+}
+```
+
+成功响应 `200`：返回更新后的岗位；岗位不存在时返回 `404`。
+
+### 删除岗位
+
+```http
+DELETE /api/v1/jobs/{job_id}
+```
+
+成功响应 `204`：无响应体；岗位不存在时返回 `404`。
+
 ## 后续新增接口时的约定
 
 - 路径保持 `/api/v1/...` 前缀。

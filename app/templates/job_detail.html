@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+
+{% block content %}
+
+<header class="page-header page-header-row">
+
+    <div>
+        <h1 id="job-title">岗位详情</h1>
+        <p id="job-subtitle">正在加载岗位信息……</p>
+    </div>
+
+    <a class="secondary-button" href="/jobs">
+        返回岗位列表
+    </a>
+
+</header>
+
+
+<section class="panel">
+
+    <div id="job-loading" class="empty-state">
+        正在加载岗位……
+    </div>
+
+    <form id="job-form" class="form" style="display: none;">
+
+        <div class="form-group">
+            <label for="title">岗位名称 *</label>
+            <input id="title" name="title" type="text" required>
+        </div>
+
+        <div class="form-group">
+            <label for="location">工作地点</label>
+            <input id="location" name="location" type="text">
+        </div>
+
+        <div class="form-group">
+            <label for="salary_range">薪资范围</label>
+            <input id="salary_range" name="salary_range" type="text">
+        </div>
+
+        <div class="form-group">
+            <label for="experience_requirement">工作经验要求</label>
+            <input id="experience_requirement" name="experience_requirement" type="text">
+        </div>
+
+        <div class="form-group">
+            <label for="education_requirement">学历要求</label>
+            <input id="education_requirement" name="education_requirement" type="text">
+        </div>
+
+        <div class="form-group">
+            <label for="keywords">岗位关键词</label>
+            <input id="keywords" name="keywords" type="text">
+        </div>
+
+        <div class="form-group">
+            <label for="description">岗位描述 JD</label>
+            <textarea id="description" name="description" rows="7"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="status">招聘状态</label>
+            <select id="status" name="status">
+                <option value="active">招聘中</option>
+                <option value="paused">暂停招聘</option>
+                <option value="closed">已关闭</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="notes">备注</label>
+            <textarea id="notes" name="notes" rows="4"></textarea>
+        </div>
+
+        <div id="form-message" class="form-message" style="display: none;"></div>
+
+        <div class="form-actions form-actions-split">
+            <button id="delete-button" class="danger-button" type="button">
+                删除岗位
+            </button>
+
+            <button id="submit-button" class="primary-button" type="submit">
+                保存修改
+            </button>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_js %}
+
+<script src="{{ url_for('static', path='/js/job_detail.js') }}"></script>
+
+{% endblock %}
