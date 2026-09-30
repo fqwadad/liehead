@@ -4,6 +4,8 @@ const message = document.getElementById("form-message");
 const submitButton = document.getElementById("submit-button");
 const stageForm = document.getElementById("stage-form");
 const stageSubmitButton = document.getElementById("stage-submit-button");
+const resumeForm = document.getElementById("resume-form");
+const resumeSubmitButton = document.getElementById("resume-submit-button");
 const stageNames = {
     pending_contact: "待沟通", communicating: "沟通中",
     pending_recommendation: "待推荐", recommended: "已推荐",
@@ -65,10 +67,51 @@ async function loadStageHistory() {
     }
 }
 
+function showResumeMessage(text, type) {
+    const element = document.getElementById("resume-message");
+    element.textContent = text;
+    element.className = `form-message ${type}`;
+    element.hidden = false;
+}
+
+async function loadAttachments() {
+    const list = document.getElementById("attachment-list");
+    document.getElementById("resume-text-panel").hidden = true;
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/attachments`);
+        if (!response.ok) throw new Error("简历列表加载失败。");
+        const attachments = await response.json();
+        if (!attachments.length) {
+            list.textContent = "尚未上传简历";
+            return;
+        }
+        list.replaceChildren();
+        for (const attachment of attachments) {
+            const item = document.createElement("div");
+            item.className = "attachment-item";
+            item.innerHTML = `
+                <div>
+                    <strong>${escapeHtml(attachment.original_name)}</strong>
+                    <small>${escapeHtml(attachment.created_at.replace("T", " ").slice(0, 16))}</small>
+                </div>
+                <div class="attachment-actions">
+                    <button class="secondary-button" type="button" data-preview-id="${attachment.id}">提取文字</button>
+                    <a class="secondary-button" href="/api/v1/attachments/${attachment.id}/download">下载</a>
+                    <button class="danger-button" type="button" data-attachment-id="${attachment.id}">删除</button>
+                </div>
+            `;
+            list.appendChild(item);
+        }
+    } catch (error) {
+        list.textContent = error.message;
+    }
+}
+
 async function loadInitialData() {
     if (candidateId) {
         submitButton.disabled = true;
         stageSubmitButton.disabled = true;
+        resumeSubmitButton.disabled = true;
     }
     try {
         const jobsResponse = await fetch("/api/v1/jobs");
@@ -105,11 +148,14 @@ async function loadInitialData() {
             candidate.next_followup_at?.slice(0, 16) || "";
         submitButton.disabled = false;
         stageSubmitButton.disabled = false;
+        resumeSubmitButton.disabled = false;
         await loadStageHistory();
+        await loadAttachments();
     } catch (error) {
         showMessage(error.message, "error");
         submitButton.disabled = true;
         if (stageSubmitButton) stageSubmitButton.disabled = true;
+        if (resumeSubmitButton) resumeSubmitButton.disabled = true;
     }
 }
 
@@ -165,6 +211,82 @@ form.addEventListener("submit", async event => {
     } finally {
         submitButton.disabled = false;
     }
+});
+
+resumeForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const file = document.getElementById("resume-file").files[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+        showResumeMessage("文件不能超过 20 MB。", "error");
+        return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    resumeSubmitButton.disabled = true;
+    resumeSubmitButton.textContent = "上传中……";
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/attachments`, {
+            method: "POST", body
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            const detail = typeof error.detail === "string"
+                ? error.detail : error.detail?.[0]?.msg || "上传失败，请稍后重试。";
+            throw new Error(detail);
+        }
+        resumeForm.reset();
+        showResumeMessage("简历已上传。", "success");
+        await loadAttachments();
+    } catch (error) {
+        showResumeMessage(error.message, "error");
+    } finally {
+        resumeSubmitButton.disabled = false;
+        resumeSubmitButton.textContent = "上传简历";
+    }
+});
+
+document.getElementById("attachment-list")?.addEventListener("click", async event => {
+    const previewButton = event.target.closest("[data-preview-id]");
+    if (previewButton) {
+        previewButton.disabled = true;
+        const panel = document.getElementById("resume-text-panel");
+        const content = document.getElementById("resume-text-content");
+        const meta = document.getElementById("resume-text-meta");
+        panel.hidden = false;
+        content.textContent = "正在提取文字……";
+        meta.textContent = "";
+        try {
+            const response = await fetch(`/api/v1/attachments/${previewButton.dataset.previewId}/text`);
+            const result = await response.json();
+            if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "文字提取失败。");
+            content.textContent = result.text;
+            meta.textContent = `已提取 ${result.char_count} 字${result.page_count == null ? "" : ` · ${result.page_count} 页`}${result.truncated ? " · 只显示前 30000 字" : ""}。仅在本地处理，未进行 AI 分析。`;
+        } catch (error) {
+            content.textContent = error.message;
+        } finally {
+            previewButton.disabled = false;
+        }
+        return;
+    }
+    const button = event.target.closest("[data-attachment-id]");
+    if (!button || !window.confirm("确定删除这份简历吗？文件将从本地移除。")) return;
+    button.disabled = true;
+    try {
+        const response = await fetch(`/api/v1/attachments/${button.dataset.attachmentId}`, {
+            method: "DELETE"
+        });
+        if (!response.ok) throw new Error("删除失败，请稍后重试。");
+        showResumeMessage("简历已删除。", "success");
+        await loadAttachments();
+    } catch (error) {
+        showResumeMessage(error.message, "error");
+        button.disabled = false;
+    }
+});
+
+document.getElementById("resume-text-close")?.addEventListener("click", () => {
+    document.getElementById("resume-text-panel").hidden = true;
 });
 
 stageForm?.addEventListener("submit", async event => {

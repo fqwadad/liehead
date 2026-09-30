@@ -232,6 +232,51 @@ GET /api/v1/candidates/{candidate_id}/stages
 
 成功返回 `200` 和按变更时间倒序排列的历史记录。每条记录包括原阶段 `from_stage`、新阶段 `to_stage`、说明 `note` 和变更时间 `created_at`。新建候选人时默认进入“待沟通”，不产生一条变更历史。
 
+## 简历附件接口
+
+上传的简历文件保存在本地 `data/candidates/{candidate_id}/resumes/`。数据库仅保存文件元数据和相对路径。该目录已加入 `.gitignore`，不会随代码提交到 GitHub。
+
+### 上传简历
+
+```http
+POST /api/v1/candidates/{candidate_id}/attachments
+Content-Type: multipart/form-data
+```
+
+请求字段为 `file`，支持 PDF、DOCX、TXT，单个文件最大 20 MB。成功返回 `201` 和附件信息。空文件、扩展名或内容无效返回 `422`；超出大小限制返回 `413`。上传成功后会计算 SHA-256；同一候选人可以保存多份简历。
+
+### 获取附件列表
+
+```http
+GET /api/v1/candidates/{candidate_id}/attachments
+```
+
+成功返回 `200`，按上传顺序倒序列出附件。
+
+### 下载附件
+
+```http
+GET /api/v1/attachments/{attachment_id}/download
+```
+
+成功返回文件下载；附件或本地文件不存在时返回 `404`。
+
+### 提取简历文字
+
+```http
+GET /api/v1/attachments/{attachment_id}/text
+```
+
+成功返回 `200`，包含 `attachment_id`、`text`、`char_count`、`truncated`、`page_count`（仅 PDF）。最多返回 30000 字；提取仅在本地进行，不调用 AI 服务，也不将文字另存到数据库。加密或损坏的文档、扫描版 PDF 等无可提取文字的文件返回 `422`；附件或本地文件不存在返回 `404`。当前不支持 OCR。
+
+### 删除附件
+
+```http
+DELETE /api/v1/attachments/{attachment_id}
+```
+
+成功返回 `204`，同时从本地数据目录删除文件。候选人详情页会先要求二次确认。
+
 ## 后续新增接口时的约定
 
 - 路径保持 `/api/v1/...` 前缀。

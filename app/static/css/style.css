@@ -372,10 +372,24 @@ body {
 .stage-history-item > div { display: flex; justify-content: space-between; gap: 16px; }
 .stage-history-item time { color: #6b7280; font-size: 13px; white-space: nowrap; }
 .stage-history-item p { margin: 8px 0 0; color: #4b5563; white-space: pre-wrap; }
+.resume-form { margin-bottom: 22px; }
+.resume-form .form-hint { margin: 0; }
+.attachment-list { max-width: 760px; color: #6b7280; }
+.attachment-item { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 14px 0; border-bottom: 1px solid #e5e7eb; color: #1f2937; }
+.attachment-item:last-child { border-bottom: 0; }
+.attachment-item strong, .attachment-item small { display: block; overflow-wrap: anywhere; }
+.attachment-item small { margin-top: 5px; color: #6b7280; }
+.attachment-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.resume-text-panel { max-width: 900px; margin-top: 20px; padding: 18px; border: 1px solid #d1d5db; border-radius: 7px; background: #f9fafb; }
+.resume-text-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.resume-text-heading h3 { margin: 0 0 8px; }
+.resume-text-heading .form-hint { margin: 0 0 12px; }
+.resume-text-content { max-height: 480px; overflow: auto; margin: 0; padding: 14px; border: 1px solid #e5e7eb; border-radius: 7px; background: white; color: #1f2937; font-family: inherit; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 
 @media (max-width: 720px) {
     .main-content { padding: 18px; }
     .form-grid { grid-template-columns: 1fr; }
     .page-header-row { align-items: flex-start; gap: 12px; }
+    .attachment-item { align-items: flex-start; flex-direction: column; }
 }

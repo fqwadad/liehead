@@ -61,9 +61,36 @@
             </button>
         </div>
     </form>
+    {% if not candidate_id %}
+    <p class="form-hint">保存候选人后，就可以在详情页上传简历。</p>
+    {% endif %}
 </section>
 
 {% if candidate_id %}
+<section class="panel stage-panel">
+    <h2>简历与附件</h2>
+    <form id="resume-form" class="form resume-form">
+        <div class="form-group">
+            <label for="resume-file">上传简历</label>
+            <input id="resume-file" type="file" accept=".pdf,.docx,.txt" required>
+            <span class="form-hint">支持 PDF、DOCX、TXT，单个文件不超过 20 MB。</span>
+        </div>
+        <button id="resume-submit-button" class="primary-button" type="submit">上传简历</button>
+        <div id="resume-message" class="form-message" role="status" hidden></div>
+    </form>
+    <div id="attachment-list" class="attachment-list">正在加载简历……</div>
+    <section id="resume-text-panel" class="resume-text-panel" hidden>
+        <div class="resume-text-heading">
+            <div>
+                <h3>简历文字预览</h3>
+                <p id="resume-text-meta" class="form-hint"></p>
+            </div>
+            <button id="resume-text-close" class="secondary-button" type="button">关闭预览</button>
+        </div>
+        <pre id="resume-text-content" class="resume-text-content"></pre>
+    </section>
+</section>
+
 <section class="panel stage-panel">
     <h2>修改招聘进度</h2>
     <form id="stage-form" class="form">
@@ -103,5 +130,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=2"></script>
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=4"></script>
 {% endblock %}
