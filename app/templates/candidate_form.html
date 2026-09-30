@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-header page-header-row">
+    <div>
+        <h1 id="page-heading">{% if candidate_id %}候选人详情{% else %}新增候选人{% endif %}</h1>
+        <p id="page-subtitle">{% if candidate_id %}正在加载候选人资料……{% else %}先记录基本资料，后续可继续补充{% endif %}</p>
+    </div>
+    <a class="secondary-button" href="/candidates">返回候选人列表</a>
+</header>
+
+<section class="panel">
+    <form id="candidate-form" class="form" data-candidate-id="{{ candidate_id or '' }}">
+        <h2>基本信息</h2>
+        <div class="form-grid">
+            <div class="form-group"><label for="name">姓名 *</label><input id="name" required maxlength="100"></div>
+            <div class="form-group"><label for="gender">性别</label><input id="gender" maxlength="30"></div>
+            <div class="form-group"><label for="phone">电话</label><input id="phone" type="tel" maxlength="50"></div>
+            <div class="form-group"><label for="wechat">微信</label><input id="wechat" maxlength="100"></div>
+            <div class="form-group"><label for="email">邮箱</label><input id="email" type="email" maxlength="255"></div>
+            <div class="form-group"><label for="city">城市</label><input id="city" maxlength="100"></div>
+        </div>
+
+        <h2>工作信息</h2>
+        <div class="form-grid">
+            <div class="form-group"><label for="current_company">当前公司</label><input id="current_company" maxlength="200"></div>
+            <div class="form-group"><label for="current_position">当前职位</label><input id="current_position" maxlength="200"></div>
+            <div class="form-group"><label for="work_years">工作年限</label><input id="work_years" type="number" min="0" step="0.1"></div>
+            <div class="form-group"><label for="education">学历</label><input id="education" maxlength="100"></div>
+            <div class="form-group"><label for="current_salary">当前薪资</label><input id="current_salary" maxlength="100"></div>
+            <div class="form-group"><label for="expected_salary">期望薪资</label><input id="expected_salary" maxlength="100"></div>
+        </div>
+
+        <h2>招聘信息</h2>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="job_id">目标岗位</label>
+                <select id="job_id"><option value="">暂不关联岗位</option></select>
+            </div>
+            <div class="form-group">
+                <label>当前进度</label>
+                <div id="current-stage" class="readonly-value">待沟通</div>
+            </div>
+            <div class="form-group"><label for="next_action">下一步动作</label><input id="next_action"></div>
+            <div class="form-group"><label for="next_followup_at">下次跟进时间</label><input id="next_followup_at" type="datetime-local"></div>
+        </div>
+        {% if candidate_id %}
+        <p class="form-hint">资料修改和进度变更分别保存。</p>
+        {% endif %}
+        <div class="form-group"><label for="notes">备注</label><textarea id="notes" rows="4"></textarea></div>
+
+        <div id="form-message" class="form-message" role="status" hidden></div>
+        <div class="form-actions form-actions-split">
+            {% if candidate_id %}
+            <button id="delete-button" class="danger-button" type="button">删除候选人</button>
+            {% else %}
+            <a class="secondary-button" href="/candidates">取消</a>
+            {% endif %}
+            <button id="submit-button" class="primary-button" type="submit">
+                {% if candidate_id %}保存修改{% else %}保存候选人{% endif %}
+            </button>
+        </div>
+    </form>
+</section>
+
+{% if candidate_id %}
+<section class="panel stage-panel">
+    <h2>修改招聘进度</h2>
+    <form id="stage-form" class="form">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="stage-select">新进度 *</label>
+                <select id="stage-select" required>
+                    <option value="pending_contact">待沟通</option>
+                    <option value="communicating">沟通中</option>
+                    <option value="pending_recommendation">待推荐</option>
+                    <option value="recommended">已推荐</option>
+                    <option value="client_screening">甲方筛选</option>
+                    <option value="pending_interview">待面试</option>
+                    <option value="interviewing">面试中</option>
+                    <option value="pending_feedback">待反馈</option>
+                    <option value="offer">Offer</option>
+                    <option value="onboarded">已入职</option>
+                    <option value="paused">暂缓</option>
+                    <option value="rejected">淘汰</option>
+                    <option value="candidate_withdrawn">候选人放弃</option>
+                </select>
+            </div>
+            <div class="form-group"><label for="stage-next-action">下一步动作</label><input id="stage-next-action"></div>
+            <div class="form-group"><label for="stage-followup-at">下次跟进时间</label><input id="stage-followup-at" type="datetime-local"></div>
+        </div>
+        <div class="form-group"><label for="stage-note">进度说明</label><textarea id="stage-note" rows="3" placeholder="例如：已完成初步沟通"></textarea></div>
+        <div id="stage-message" class="form-message" role="status" hidden></div>
+        <div class="form-actions"><button id="stage-submit-button" class="primary-button" type="submit">保存进度</button></div>
+    </form>
+</section>
+
+<section class="panel stage-panel">
+    <h2>进度历史</h2>
+    <div id="stage-history-list" class="stage-history-list">正在加载进度历史……</div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=2"></script>
+{% endblock %}

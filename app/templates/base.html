@@ -12,7 +12,7 @@
 
     <link
         rel="stylesheet"
-        href="{{ url_for('static', path='/css/style.css') }}?v=2"
+        href="{{ url_for('static', path='/css/style.css') }}?v=4"
     >
 
     {% block extra_css %}
@@ -41,7 +41,7 @@
 
                 <a
                     class="nav-item {% if active_page == 'candidates' %}active{% endif %}"
-                    href="#"
+                    href="/candidates"
                 >
                     候选人
                 </a>

@@ -138,6 +138,99 @@ DELETE /api/v1/jobs/{job_id}
 ```
 
 成功响应 `204`：无响应体；岗位不存在时返回 `404`。
+如果岗位仍关联未删除的候选人，返回 `409`，需先处理关联。
+
+## 候选人接口
+
+候选人资料保存在本地 SQLite。当前候选人列表、详情、新增、编辑、删除已实现；删除为软删除，记录不会出现在列表和详情中。招聘进度通过下方专用接口修改，不能通过编辑资料直接改变。
+
+### 获取候选人列表
+
+```http
+GET /api/v1/candidates
+```
+
+可选查询参数：`keyword`（姓名、电话、公司或职位）、`stage`（招聘进度编码）、`job_id`（目标岗位 ID）、`city`（城市）。支持同时使用；成功返回 `200` 和候选人数组。
+
+### 新增候选人
+
+```http
+POST /api/v1/candidates
+Content-Type: application/json
+```
+
+最小请求体：
+
+```json
+{
+  "name": "张三",
+  "job_id": 1
+}
+```
+
+`name` 必填；`job_id` 可省略或为 `null`，非空时必须指向现有岗位。成功返回 `201` 和完整候选人数据。新候选人的 `current_stage` 自动设为 `pending_contact`（待沟通）。
+
+### 获取候选人详情
+
+```http
+GET /api/v1/candidates/{candidate_id}
+```
+
+成功返回 `200`；不存在或已删除返回 `404`。
+
+### 更新候选人资料
+
+```http
+PUT /api/v1/candidates/{candidate_id}
+Content-Type: application/json
+```
+
+只需提交要修改的字段。例如：
+
+```json
+{
+  "current_company": "示例公司",
+  "next_action": "确认求职意向"
+}
+```
+
+成功返回 `200`。不能通过此接口直接修改 `current_stage`；请使用招聘进度专用接口并保存历史。
+
+### 删除候选人
+
+```http
+DELETE /api/v1/candidates/{candidate_id}
+```
+
+成功返回 `204`，无响应体；不存在或已删除返回 `404`。
+
+### 修改招聘进度
+
+```http
+POST /api/v1/candidates/{candidate_id}/stage
+Content-Type: application/json
+```
+
+请求示例：
+
+```json
+{
+  "stage": "communicating",
+  "next_action": "确认求职意向",
+  "followup_at": "2026-10-01T10:00:00",
+  "note": "已完成初步沟通"
+}
+```
+
+`stage` 必填，且必须与当前阶段不同。`next_action`、`followup_at` 未传时保留原值，传 `null` 时清空。成功返回 `200` 和更新后的候选人；相同阶段返回 `409`。阶段更新和历史写入在同一次数据库事务中完成。
+
+### 获取招聘进度历史
+
+```http
+GET /api/v1/candidates/{candidate_id}/stages
+```
+
+成功返回 `200` 和按变更时间倒序排列的历史记录。每条记录包括原阶段 `from_stage`、新阶段 `to_stage`、说明 `note` 和变更时间 `created_at`。新建候选人时默认进入“待沟通”，不产生一条变更历史。
 
 ## 后续新增接口时的约定
 

@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Job
+from app.models import Candidate, Job
 from app.schemas.job import JobCreate, JobRead, JobUpdate
 
 
@@ -110,7 +110,10 @@ def update_job(
     response_class=Response,
     summary="删除岗位",
     description="根据岗位 ID 永久删除岗位。",
-    responses={404: {"description": "岗位不存在"}},
+    responses={
+        404: {"description": "岗位不存在"},
+        409: {"description": "仍有未删除的候选人关联此岗位"},
+    },
 )
 def delete_job(
     job_id: int,
@@ -121,6 +124,24 @@ def delete_job(
     if job is None:
         raise HTTPException(status_code=404, detail="岗位不存在")
 
+    linked_candidate = db.scalar(
+        select(Candidate.id).where(
+            Candidate.job_id == job_id,
+            Candidate.deleted_at.is_(None),
+        ).limit(1)
+    )
+    if linked_candidate is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="该岗位已关联候选人，请先处理候选人关联",
+        )
+
+    # 已软删除的候选人不会阻止岗位删除，先解除它们的旧关联。
+    db.execute(
+        update(Candidate)
+        .where(Candidate.job_id == job_id, Candidate.deleted_at.is_not(None))
+        .values(job_id=None)
+    )
     db.delete(job)
     db.commit()
 

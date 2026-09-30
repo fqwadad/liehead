@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-header page-header-row">
+    <div>
+        <h1>候选人</h1>
+        <p>集中管理候选人资料和目标岗位</p>
+    </div>
+    <a class="primary-button" href="/candidates/new">+ 新增候选人</a>
+</header>
+
+<section class="panel">
+    <form id="candidate-filters" class="candidate-filters">
+        <input id="keyword" type="search" placeholder="搜索姓名、电话、公司或职位" aria-label="搜索候选人">
+        <select id="stage" aria-label="招聘进度">
+            <option value="">全部进度</option>
+            <option value="pending_contact">待沟通</option>
+            <option value="communicating">沟通中</option>
+            <option value="pending_recommendation">待推荐</option>
+            <option value="recommended">已推荐</option>
+            <option value="client_screening">甲方筛选</option>
+            <option value="pending_interview">待面试</option>
+            <option value="interviewing">面试中</option>
+            <option value="pending_feedback">待反馈</option>
+            <option value="offer">Offer</option>
+            <option value="onboarded">已入职</option>
+            <option value="paused">暂缓</option>
+            <option value="rejected">淘汰</option>
+            <option value="candidate_withdrawn">候选人放弃</option>
+        </select>
+        <select id="job_id" aria-label="目标岗位">
+            <option value="">全部岗位</option>
+        </select>
+        <input id="city" type="search" placeholder="城市" aria-label="城市">
+        <button class="secondary-button" type="submit">筛选</button>
+    </form>
+
+    <div id="candidates-message" class="empty-state">正在加载候选人……</div>
+    <div id="candidates-table-wrap" class="table-wrap" hidden>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>姓名</th><th>当前职位 / 公司</th><th>目标岗位</th>
+                    <th>进度</th><th>下一步</th><th>跟进时间</th><th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="candidates-list"></tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/candidates.js') }}?v=1"></script>
+{% endblock %}

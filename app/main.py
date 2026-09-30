@@ -5,7 +5,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from app.database import Base, engine
-from app.models import Job
+from app.models import Candidate, Job, StageHistory
+from app.routers.candidates import router as candidates_router
 from app.routers.jobs import router as jobs_router
 # 计算项目根目录：当前文件所在目录的绝对路径
 BASE_DIR = Path(__file__).resolve().parent
@@ -15,6 +16,7 @@ app = FastAPI(
     version="1.0.0",
 )
 app.include_router(jobs_router)
+app.include_router(candidates_router)
 # 根据所有 Model 自动创建数据库表
 Base.metadata.create_all(bind=engine)
 # 挂载静态文件目录
@@ -74,6 +76,33 @@ async def job_detail_page(request: Request, job_id: int):
             "active_page": "jobs",
             "job_id": job_id,
         },
+    )
+
+
+@app.get("/candidates", response_class=HTMLResponse, include_in_schema=False)
+async def candidates_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="candidates.html",
+        context={"page_title": "候选人", "active_page": "candidates"},
+    )
+
+
+@app.get("/candidates/new", response_class=HTMLResponse, include_in_schema=False)
+async def candidate_new_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="candidate_form.html",
+        context={"page_title": "新增候选人", "active_page": "candidates", "candidate_id": None},
+    )
+
+
+@app.get("/candidates/{candidate_id}", response_class=HTMLResponse, include_in_schema=False)
+async def candidate_detail_page(request: Request, candidate_id: int):
+    return templates.TemplateResponse(
+        request=request,
+        name="candidate_form.html",
+        context={"page_title": "候选人详情", "active_page": "candidates", "candidate_id": candidate_id},
     )
 
 
