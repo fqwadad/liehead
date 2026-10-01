@@ -45,6 +45,24 @@ class CandidateCreate(CandidateFields):
     """创建候选人；默认进度由系统设置为待沟通。"""
 
 
+class CandidateDuplicateCheck(BaseModel):
+    """只用于新增前的联系人去重提醒，不会阻止保存。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str | None = Field(default=None, max_length=50)
+    wechat: str | None = Field(default=None, max_length=100)
+    email: str | None = Field(default=None, max_length=255)
+
+
+class CandidateDuplicateRead(BaseModel):
+    id: int
+    name: str
+    current_company: str | None
+    current_position: str | None
+    matched_fields: list[Literal["phone", "wechat", "email"]]
+
+
 class CandidateUpdate(BaseModel):
     """只更新明确传入的字段。招聘进度通过专用接口修改。"""
 

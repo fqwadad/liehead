@@ -1,13 +1,14 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Candidate, Job, StageHistory
 from app.schemas.candidate import (
-    CandidateCreate, CandidateRead, CandidateStage, CandidateUpdate,
+    CandidateCreate, CandidateDuplicateCheck, CandidateDuplicateRead,
+    CandidateRead, CandidateStage, CandidateUpdate,
 )
 from app.schemas.stage_history import StageChange, StageHistoryRead
 
@@ -64,6 +65,50 @@ def create_candidate(data: CandidateCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(candidate)
     return candidate
+
+
+def _normalized_phone(value: str | None) -> str:
+    return "".join(char for char in (value or "") if not char.isspace() and char not in "-()（）")
+
+
+@router.post(
+    "/duplicate-check", response_model=list[CandidateDuplicateRead],
+    summary="检查疑似重复候选人",
+    description="按电话、微信或邮箱匹配未删除候选人；只提醒，不阻止创建。最多返回 20 条。",
+)
+def check_candidate_duplicates(data: CandidateDuplicateCheck, db: Session = Depends(get_db)):
+    phone = _normalized_phone(data.phone)
+    wechat = (data.wechat or "").strip().lower()
+    email = (data.email or "").strip().lower()
+    conditions = []
+    if phone:
+        normalized_phone = func.trim(Candidate.phone)
+        for separator in (" ", "-", "(", ")", "（", "）"):
+            normalized_phone = func.replace(normalized_phone, separator, "")
+        conditions.append(normalized_phone == phone)
+    if wechat:
+        conditions.append(func.lower(func.trim(Candidate.wechat)) == wechat)
+    if email:
+        conditions.append(func.lower(func.trim(Candidate.email)) == email)
+    if not conditions:
+        return []
+    candidates = db.scalars(
+        select(Candidate)
+        .where(Candidate.deleted_at.is_(None), or_(*conditions))
+        .order_by(Candidate.id.desc())
+        .limit(20)
+    ).all()
+    return [CandidateDuplicateRead(
+        id=candidate.id,
+        name=candidate.name,
+        current_company=candidate.current_company,
+        current_position=candidate.current_position,
+        matched_fields=[field for field, matched in (
+            ("phone", phone and _normalized_phone(candidate.phone) == phone),
+            ("wechat", wechat and (candidate.wechat or "").strip().lower() == wechat),
+            ("email", email and (candidate.email or "").strip().lower() == email),
+        ) if matched],
+    ) for candidate in candidates]
 
 
 @router.get(

@@ -170,6 +170,17 @@ Content-Type: application/json
 
 `name` 必填；`job_id` 可省略或为 `null`，非空时必须指向现有岗位。成功返回 `201` 和完整候选人数据。新候选人的 `current_stage` 自动设为 `pending_contact`（待沟通）。
 
+### 新增前检查疑似重复
+
+```http
+POST /api/v1/candidates/duplicate-check
+Content-Type: application/json
+
+{"phone": "138 0000 0000", "wechat": null, "email": null}
+```
+
+三个字段均可选；未提供有效联系方式时返回空数组。电话忽略空格、连字符和括号；微信、邮箱忽略首尾空格和英文大小写。仅匹配未删除的候选人，最多返回 20 条，每条包含候选人 ID、姓名、公司、职位和命中的字段 `matched_fields`。此接口只用于提醒，`POST /api/v1/candidates` 仍允许保存同联系方式的记录。新增候选人页面会先检查并展示已有资料链接；确认后可以继续保存。
+
 ### 获取候选人详情
 
 ```http

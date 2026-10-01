@@ -6,6 +6,8 @@ const stageForm = document.getElementById("stage-form");
 const stageSubmitButton = document.getElementById("stage-submit-button");
 const resumeForm = document.getElementById("resume-form");
 const resumeSubmitButton = document.getElementById("resume-submit-button");
+const duplicateWarning = document.getElementById("duplicate-warning");
+let confirmedDuplicateContacts = null;
 const stageNames = {
     pending_contact: "待沟通", communicating: "沟通中",
     pending_recommendation: "待推荐", recommended: "已推荐",
@@ -36,6 +38,30 @@ function escapeHtml(value) {
     const element = document.createElement("div");
     element.textContent = value == null ? "" : String(value);
     return element.innerHTML;
+}
+
+function showDuplicateWarning(matches) {
+    const heading = document.createElement("strong");
+    heading.textContent = "发现可能重复的候选人，请先核对：";
+    const list = document.createElement("ul");
+    const fieldNames = {phone: "电话", wechat: "微信", email: "邮箱"};
+    for (const match of matches) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `/candidates/${match.id}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = match.name;
+        const context = document.createElement("span");
+        const position = [match.current_company, match.current_position].filter(Boolean).join(" · ");
+        context.textContent = `（匹配${match.matched_fields.map(field => fieldNames[field] || field).join("、")}${position ? `；${position}` : ""}）`;
+        item.append(link, context);
+        list.appendChild(item);
+    }
+    const hint = document.createElement("p");
+    hint.textContent = "如确认是不同记录，再点击“仍然保存候选人”。";
+    duplicateWarning.replaceChildren(heading, list, hint);
+    duplicateWarning.hidden = false;
 }
 
 async function loadStageHistory() {
@@ -221,6 +247,24 @@ form.addEventListener("submit", async event => {
     }
     submitButton.disabled = true;
     try {
+        if (!candidateId && (data.phone || data.wechat || data.email)) {
+            const contacts = JSON.stringify([data.phone, data.wechat, data.email]);
+            if (confirmedDuplicateContacts !== contacts) {
+                const checkResponse = await fetch("/api/v1/candidates/duplicate-check", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({phone: data.phone, wechat: data.wechat, email: data.email})
+                });
+                if (!checkResponse.ok) throw new Error("重复候选人检查失败，请稍后重试。");
+                const matches = await checkResponse.json();
+                if (matches.length) {
+                    confirmedDuplicateContacts = contacts;
+                    showDuplicateWarning(matches);
+                    submitButton.textContent = "仍然保存候选人";
+                    return;
+                }
+            }
+        }
         const response = await fetch(
             candidateId ? `/api/v1/candidates/${candidateId}` : "/api/v1/candidates",
             {
@@ -248,6 +292,15 @@ form.addEventListener("submit", async event => {
         submitButton.disabled = false;
     }
 });
+
+for (const id of ["phone", "wechat", "email"]) {
+    document.getElementById(id).addEventListener("input", () => {
+        if (!duplicateWarning) return;
+        confirmedDuplicateContacts = null;
+        duplicateWarning.hidden = true;
+        submitButton.textContent = "保存候选人";
+    });
+}
 
 resumeForm?.addEventListener("submit", async event => {
     event.preventDefault();

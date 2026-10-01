@@ -49,6 +49,9 @@
         {% endif %}
         <div class="form-group"><label for="notes">备注</label><textarea id="notes" rows="4"></textarea></div>
 
+        {% if not candidate_id %}
+        <div id="duplicate-warning" class="duplicate-warning" role="alert" hidden></div>
+        {% endif %}
         <div id="form-message" class="form-message" role="status" hidden></div>
         <div class="form-actions form-actions-split">
             {% if candidate_id %}
@@ -135,5 +138,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=5"></script>
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=6"></script>
 {% endblock %}

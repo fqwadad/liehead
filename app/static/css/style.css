@@ -372,6 +372,11 @@ body {
 .stage-history-item > div { display: flex; justify-content: space-between; gap: 16px; }
 .stage-history-item time { color: #6b7280; font-size: 13px; white-space: nowrap; }
 .stage-history-item p { margin: 8px 0 0; color: #4b5563; white-space: pre-wrap; }
+.duplicate-warning { margin: 4px 0 18px; padding: 14px 16px; border: 1px solid #fbbf24; border-radius: 7px; background: #fffbeb; color: #78350f; }
+.duplicate-warning ul { margin: 10px 0; padding-left: 22px; }
+.duplicate-warning li { margin: 6px 0; }
+.duplicate-warning a { color: #1d4ed8; }
+.duplicate-warning p { margin: 0; }
 .resume-form { margin-bottom: 22px; }
 .resume-form .form-hint { margin: 0; }
 .attachment-list { max-width: 760px; color: #6b7280; }
