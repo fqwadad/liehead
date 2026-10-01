@@ -354,6 +354,12 @@ body {
 
 .candidate-filters #keyword { flex: 2; min-width: 220px; }
 .candidate-export-hint { margin: -8px 0 18px; color: #6b7280; font-size: 13px; }
+.candidate-import-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.candidate-import-form input[type="file"] { max-width: 100%; }
+.candidate-import-preview { margin-top: 16px; line-height: 1.6; }
+.candidate-import-preview h3 { margin: 14px 0 6px; font-size: 15px; }
+.candidate-import-preview ul { margin: 6px 0 12px; padding-left: 22px; }
+.candidate-import-preview li { overflow-wrap: anywhere; }
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; }
 .data-table th, .data-table td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }

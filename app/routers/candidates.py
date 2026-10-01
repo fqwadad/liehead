@@ -2,7 +2,7 @@ import csv
 import io
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -10,9 +10,11 @@ from app.database import get_db
 from app.models import Candidate, Job, StageHistory
 from app.schemas.candidate import (
     CandidateCreate, CandidateDuplicateCheck, CandidateDuplicateRead,
-    CandidateRead, CandidateStage, CandidateUpdate,
+    CandidateImportPreview, CandidateImportResult, CandidateRead,
+    CandidateStage, CandidateUpdate,
 )
 from app.schemas.stage_history import StageChange, StageHistoryRead
+from app.services.candidate_import import MAX_CSV_BYTES, prepare_candidate_import
 
 
 router = APIRouter(prefix="/api/v1/candidates", tags=["候选人"])
@@ -130,6 +132,61 @@ def export_candidates_csv(
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
         },
+    )
+
+
+async def _read_candidate_csv(file: UploadFile) -> bytes:
+    try:
+        if not (file.filename or "").lower().endswith(".csv"):
+            raise HTTPException(status_code=422, detail="请选择 CSV 文件")
+        raw = await file.read(MAX_CSV_BYTES + 1)
+        if len(raw) > MAX_CSV_BYTES:
+            raise HTTPException(status_code=413, detail="CSV 文件不能超过 2 MB")
+        return raw
+    finally:
+        await file.close()
+
+
+@router.post(
+    "/import/preview", response_model=CandidateImportPreview,
+    summary="预览候选人 CSV 导入",
+    description="只解析与校验，不写入数据库；最多 500 条、2 MB。",
+)
+async def preview_candidate_import(
+    file: UploadFile = File(description="候选人 CSV 文件"),
+    db: Session = Depends(get_db),
+):
+    raw = await _read_candidate_csv(file)
+    return prepare_candidate_import(raw, db).preview()
+
+
+@router.post(
+    "/import", response_model=CandidateImportResult, status_code=201,
+    summary="确认导入候选人 CSV",
+    description="重新校验同一文件；全部有效才一次性新增，不覆盖已有候选人。",
+    responses={409: {"description": "文件与预览时不同"}, 422: {"description": "CSV 存在错误"}},
+)
+async def import_candidates(
+    file: UploadFile = File(description="与预览时相同的 CSV 文件"),
+    expected_hash: str = Form(description="预览接口返回的 file_hash"),
+    db: Session = Depends(get_db),
+):
+    raw = await _read_candidate_csv(file)
+    plan = prepare_candidate_import(raw, db)
+    if plan.file_hash != expected_hash:
+        raise HTTPException(status_code=409, detail="文件已改变，请重新预览")
+    if plan.errors:
+        raise HTTPException(status_code=422, detail=plan.errors)
+    candidates = [Candidate(**row.candidate.model_dump(), current_stage=row.stage) for row in plan.rows]
+    try:
+        db.add_all(candidates)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return CandidateImportResult(
+        created_count=len(candidates),
+        candidate_ids=[candidate.id for candidate in candidates],
     )
 
 

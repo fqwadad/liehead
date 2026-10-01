@@ -13,6 +13,14 @@ const tableWrap = document.getElementById("candidates-table-wrap");
 const list = document.getElementById("candidates-list");
 const jobFilter = document.getElementById("job_id");
 const exportLink = document.getElementById("export-candidates");
+const importForm = document.getElementById("candidate-import-form");
+const importFile = document.getElementById("candidate-import-file");
+const importPreviewButton = document.getElementById("candidate-import-preview-button");
+const importConfirmButton = document.getElementById("candidate-import-confirm-button");
+const importMessage = document.getElementById("candidate-import-message");
+const importPreviewPanel = document.getElementById("candidate-import-preview");
+let previewedImport = null;
+let previewedFile = null;
 let jobNames = new Map();
 
 function escapeHtml(value) {
@@ -85,6 +93,120 @@ filters.addEventListener("submit", event => {
 exportLink.addEventListener("click", () => {
     const params = currentFilterParams().toString();
     exportLink.href = `/api/v1/candidates/export.csv${params ? `?${params}` : ""}`;
+});
+
+function showImportMessage(text, type) {
+    importMessage.textContent = text;
+    importMessage.className = `form-message ${type}`;
+    importMessage.hidden = false;
+}
+
+function appendPreviewList(title, items) {
+    if (!items.length) return;
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    const listElement = document.createElement("ul");
+    for (const item of items.slice(0, 30)) {
+        const li = document.createElement("li");
+        li.textContent = item;
+        listElement.appendChild(li);
+    }
+    if (items.length > 30) {
+        const li = document.createElement("li");
+        li.textContent = `另有 ${items.length - 30} 条未展开`;
+        listElement.appendChild(li);
+    }
+    importPreviewPanel.append(heading, listElement);
+}
+
+function renderImportPreview(data) {
+    importPreviewPanel.replaceChildren();
+    const summary = document.createElement("p");
+    summary.textContent = `读取 ${data.total_rows} 条数据，其中 ${data.valid_rows} 条通过校验；${data.errors.length} 个错误，${data.warnings.length} 个提醒。`;
+    importPreviewPanel.appendChild(summary);
+    appendPreviewList("需要修正的错误", data.errors);
+    appendPreviewList("请核对的提醒", data.warnings);
+    appendPreviewList("前 20 条预览", data.sample.map(item =>
+        `第 ${item.row} 条：${item.name} · ${item.current_position || "职位未填"} · ${item.job_title || "岗位未关联"} · ${stageNames[item.stage] || item.stage}`
+    ));
+    importPreviewPanel.hidden = false;
+}
+
+importFile.addEventListener("change", () => {
+    previewedImport = null;
+    previewedFile = null;
+    importConfirmButton.disabled = true;
+    importPreviewPanel.hidden = true;
+    importMessage.hidden = true;
+});
+
+importForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const file = importFile.files[0];
+    if (!file) return;
+    previewedImport = null;
+    previewedFile = null;
+    importConfirmButton.disabled = true;
+    importPreviewButton.disabled = true;
+    importFile.disabled = true;
+    importPreviewPanel.hidden = true;
+    try {
+        const body = new FormData();
+        body.append("file", file);
+        const response = await fetch("/api/v1/candidates/import/preview", {method: "POST", body});
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(typeof error.detail === "string" ? error.detail : "CSV 预览失败。");
+        }
+        const data = await response.json();
+        if (importFile.files[0] !== file) return;
+        previewedImport = data;
+        previewedFile = file;
+        renderImportPreview(data);
+        importConfirmButton.disabled = !!data.errors.length || !data.valid_rows;
+        showImportMessage(data.errors.length ? "请修正错误后重新选择文件并预览。" : "预览完成，确认无误后可以导入。", data.errors.length ? "error" : "success");
+    } catch (error) {
+        showImportMessage(error.message, "error");
+    } finally {
+        importPreviewButton.disabled = false;
+        importFile.disabled = false;
+    }
+});
+
+importConfirmButton.addEventListener("click", async () => {
+    const file = importFile.files[0];
+    if (!previewedImport || !file || file !== previewedFile || previewedImport.errors.length) return;
+    if (previewedImport.warnings.length && !window.confirm(`预览有 ${previewedImport.warnings.length} 条提醒，仍要新增全部 ${previewedImport.valid_rows} 位候选人吗？`)) return;
+    importConfirmButton.disabled = true;
+    importPreviewButton.disabled = true;
+    importFile.disabled = true;
+    try {
+        const body = new FormData();
+        body.append("file", file);
+        body.append("expected_hash", previewedImport.file_hash);
+        const response = await fetch("/api/v1/candidates/import", {method: "POST", body});
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            const detail = Array.isArray(error.detail) ? error.detail[0] : error.detail;
+            throw new Error(typeof detail === "string" ? detail : "导入失败，请重新预览。" );
+        }
+        const result = await response.json();
+        importForm.reset();
+        previewedImport = null;
+        previewedFile = null;
+        importPreviewPanel.hidden = true;
+        showImportMessage(`已新增 ${result.created_count} 位候选人。`, "success");
+        await loadCandidates();
+    } catch (error) {
+        showImportMessage(error.message, "error");
+        previewedImport = null;
+        previewedFile = null;
+        importPreviewPanel.hidden = true;
+    } finally {
+        importConfirmButton.disabled = true;
+        importPreviewButton.disabled = false;
+        importFile.disabled = false;
+    }
 });
 
 Promise.all([loadJobs()]).then(loadCandidates).catch(error => {

@@ -50,8 +50,20 @@
         </table>
     </div>
 </section>
+
+<section class="panel stage-panel">
+    <h2>导入候选人 CSV</h2>
+    <p class="candidate-export-hint">可使用上方导出的 CSV 作模板。导入会新增记录，不覆盖已有候选人；最多 500 条、2 MB。</p>
+    <form id="candidate-import-form" class="candidate-import-form">
+        <input id="candidate-import-file" type="file" accept=".csv,text/csv" aria-label="选择候选人 CSV 文件" required>
+        <button id="candidate-import-preview-button" class="secondary-button" type="submit">预览导入</button>
+        <button id="candidate-import-confirm-button" class="primary-button" type="button" disabled>确认导入</button>
+    </form>
+    <div id="candidate-import-message" class="form-message" role="status" hidden></div>
+    <div id="candidate-import-preview" class="candidate-import-preview" hidden></div>
+</section>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidates.js') }}?v=2"></script>
+<script src="{{ url_for('static', path='/js/candidates.js') }}?v=3"></script>
 {% endblock %}

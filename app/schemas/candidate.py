@@ -63,6 +63,29 @@ class CandidateDuplicateRead(BaseModel):
     matched_fields: list[Literal["phone", "wechat", "email"]]
 
 
+class CandidateImportSample(BaseModel):
+    row: int
+    name: str
+    phone: str | None
+    current_position: str | None
+    job_title: str | None
+    stage: CandidateStage
+
+
+class CandidateImportPreview(BaseModel):
+    file_hash: str
+    total_rows: int
+    valid_rows: int
+    errors: list[str]
+    warnings: list[str]
+    sample: list[CandidateImportSample]
+
+
+class CandidateImportResult(BaseModel):
+    created_count: int
+    candidate_ids: list[int]
+
+
 class CandidateUpdate(BaseModel):
     """只更新明确传入的字段。招聘进度通过专用接口修改。"""
 
