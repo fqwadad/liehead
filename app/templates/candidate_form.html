@@ -126,9 +126,14 @@
     <h2>进度历史</h2>
     <div id="stage-history-list" class="stage-history-list">正在加载进度历史……</div>
 </section>
+
+<section class="panel stage-panel">
+    <h2>已完成跟进</h2>
+    <div id="followup-history-list" class="stage-history-list">正在加载跟进记录……</div>
+</section>
 {% endif %}
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=4"></script>
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=5"></script>
 {% endblock %}

@@ -327,7 +327,7 @@ GET /api/v1/backups/{filename}/download
 
 ## 跟进与首页待办
 
-第一版直接使用候选人的 `next_followup_at` 和 `next_action` 字段，无需新增数据表。已软删除的候选人不参与统计。时间按运行 LieHead 的电脑本地日期计算；“本周”为今天至本周日。当前跟进列表为只读，点击候选人进入详情页调整提醒。
+当前待办使用候选人的 `next_followup_at` 和 `next_action` 字段；完成记录另存于 `followup_histories` 表，不搬迁已有候选人数据。已软删除的候选人不参与统计。时间按运行 LieHead 的电脑本地日期计算；“本周”为今天至本周日。点击候选人可在详情页调整提醒，也可在跟进列表标记完成。
 
 ### 跟进列表
 
@@ -336,6 +336,25 @@ GET /api/v1/followups?period=today
 ```
 
 `period` 可选 `today`、`week`、`overdue`、`all`，默认 `today`；返回候选人、岗位、下一步动作和跟进时间。
+
+### 完成当前跟进
+
+```http
+POST /api/v1/followups/{candidate_id}/complete
+Content-Type: application/json
+
+{"note": "已电话沟通，约下周继续联系"}
+```
+
+请求体可不传；`note` 可选、最多 1000 字。成功返回 `200` 与完成记录（包含原定时间 `due_at`、动作 `action`、完成时间 `completed_at` 和备注 `note`）。同时清除该候选人的当前提醒与下一步动作，因此待办列表不再显示。候选人不存在返回 `404`，当前没有待跟进提醒返回 `409`。如需安排下一次跟进，请在候选人详情重新设置时间。
+
+### 候选人已完成跟进记录
+
+```http
+GET /api/v1/candidates/{candidate_id}/followups
+```
+
+按最新完成记录优先返回；候选人不存在返回 `404`。
 
 ### 首页统计
 

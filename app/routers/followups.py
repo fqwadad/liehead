@@ -3,16 +3,22 @@
 from datetime import datetime, time, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Candidate, Job
-from app.schemas.followup import DashboardSummary, FollowupRead
+from app.models import Candidate, FollowupHistory, Job
+from app.routers.candidates import existing_candidate
+from app.schemas.followup import (
+    DashboardSummary, FollowupComplete, FollowupHistoryRead, FollowupRead,
+)
 
 
 followup_router = APIRouter(prefix="/api/v1/followups", tags=["跟进"])
+candidate_followup_router = APIRouter(
+    prefix="/api/v1/candidates/{candidate_id}/followups", tags=["跟进"]
+)
 dashboard_router = APIRouter(prefix="/api/v1/dashboard", tags=["首页"])
 FollowupPeriod = Literal["today", "week", "overdue", "all"]
 
@@ -59,6 +65,47 @@ def _followup_rows(db: Session, period: FollowupPeriod, limit: int | None = None
 @followup_router.get("", response_model=list[FollowupRead], summary="获取待跟进候选人")
 def list_followups(period: FollowupPeriod = "today", db: Session = Depends(get_db)):
     return _followup_rows(db, period)
+
+
+@followup_router.post(
+    "/{candidate_id}/complete", response_model=FollowupHistoryRead,
+    summary="完成候选人当前跟进",
+    description="记录原定跟进时间与下一步动作，随后清除候选人当前跟进提醒。",
+    responses={404: {"description": "候选人不存在"}, 409: {"description": "当前没有待跟进提醒"}},
+)
+def complete_followup(
+    candidate_id: int,
+    data: FollowupComplete | None = None,
+    db: Session = Depends(get_db),
+):
+    candidate = existing_candidate(db, candidate_id)
+    if candidate.next_followup_at is None:
+        raise HTTPException(status_code=409, detail="当前没有待跟进提醒")
+    history = FollowupHistory(
+        candidate_id=candidate.id,
+        action=candidate.next_action or "跟进候选人",
+        due_at=candidate.next_followup_at,
+        note=(data.note.strip() or None) if data and data.note else None,
+    )
+    candidate.next_followup_at = None
+    candidate.next_action = None
+    db.add(history)
+    db.commit()
+    db.refresh(history)
+    return history
+
+
+@candidate_followup_router.get(
+    "", response_model=list[FollowupHistoryRead], summary="获取候选人已完成跟进记录",
+    responses={404: {"description": "候选人不存在"}},
+)
+def list_completed_followups(candidate_id: int, db: Session = Depends(get_db)):
+    existing_candidate(db, candidate_id)
+    return db.scalars(
+        select(FollowupHistory)
+        .where(FollowupHistory.candidate_id == candidate_id)
+        .order_by(FollowupHistory.id.desc())
+    ).all()
 
 
 @dashboard_router.get("/summary", response_model=DashboardSummary, summary="获取首页统计")

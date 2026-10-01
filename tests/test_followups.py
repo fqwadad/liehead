@@ -9,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.models import Candidate
-from app.routers.followups import dashboard_router, followup_router
+from app.routers.followups import candidate_followup_router, dashboard_router, followup_router
 
 
 class FollowupTests(unittest.TestCase):
@@ -23,6 +23,7 @@ class FollowupTests(unittest.TestCase):
         self.sessions = sessionmaker(bind=self.engine)
         app = FastAPI()
         app.include_router(followup_router)
+        app.include_router(candidate_followup_router)
         app.include_router(dashboard_router)
 
         def test_db():
@@ -70,6 +71,56 @@ class FollowupTests(unittest.TestCase):
     def test_unknown_period_is_rejected(self):
         response = self.client.get("/api/v1/followups?period=tomorrow")
         self.assertEqual(response.status_code, 422)
+
+    def test_complete_followup_clears_reminder_and_keeps_history(self):
+        due_at = datetime.now() + timedelta(days=1)
+        with self.sessions() as session:
+            candidate = Candidate(
+                name="待完成", current_stage="communicating",
+                next_action="电话联系", next_followup_at=due_at,
+            )
+            session.add(candidate)
+            session.commit()
+            candidate_id = candidate.id
+
+        response = self.client.post(
+            f"/api/v1/followups/{candidate_id}/complete",
+            json={"note": "  已联系  "},
+        )
+        self.assertEqual(response.status_code, 200)
+        history = response.json()
+        self.assertEqual(history["candidate_id"], candidate_id)
+        self.assertEqual(history["action"], "电话联系")
+        self.assertEqual(history["note"], "已联系")
+        self.assertEqual(datetime.fromisoformat(history["due_at"]), due_at)
+        self.assertIsNotNone(history["completed_at"])
+        with self.sessions() as session:
+            saved = session.get(Candidate, candidate_id)
+            self.assertIsNone(saved.next_followup_at)
+            self.assertIsNone(saved.next_action)
+
+        self.assertEqual(self.client.get("/api/v1/followups?period=all").json(), [])
+        records = self.client.get(f"/api/v1/candidates/{candidate_id}/followups")
+        self.assertEqual(records.status_code, 200)
+        self.assertEqual(records.json(), [history])
+        self.assertEqual(self.client.post(f"/api/v1/followups/{candidate_id}/complete").status_code, 409)
+
+    def test_completion_without_action_and_missing_candidate(self):
+        with self.sessions() as session:
+            candidate = Candidate(
+                name="未写动作", current_stage="pending_contact",
+                next_followup_at=datetime.now(),
+            )
+            session.add(candidate)
+            session.commit()
+            candidate_id = candidate.id
+
+        response = self.client.post(f"/api/v1/followups/{candidate_id}/complete")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["action"], "跟进候选人")
+        self.assertIsNone(response.json()["note"])
+        self.assertEqual(self.client.get("/api/v1/candidates/99999/followups").status_code, 404)
+        self.assertEqual(self.client.post("/api/v1/followups/99999/complete").status_code, 404)
 
 
 if __name__ == "__main__":

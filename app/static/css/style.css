@@ -402,6 +402,7 @@ body {
 .todo-item a:hover { text-decoration: underline; }
 .todo-item small { display: block; margin-top: 5px; color: #6b7280; }
 .todo-item time { color: #6b7280; font-size: 13px; white-space: nowrap; }
+.todo-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .resume-text-panel { max-width: 900px; margin-top: 20px; padding: 18px; border: 1px solid #d1d5db; border-radius: 7px; background: #f9fafb; }
 .resume-text-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .resume-text-heading h3 { margin: 0 0 8px; }
@@ -415,4 +416,5 @@ body {
     .page-header-row { align-items: flex-start; gap: 12px; }
     .attachment-item { align-items: flex-start; flex-direction: column; }
     .todo-item { align-items: flex-start; flex-direction: column; gap: 5px; }
+    .todo-actions { width: 100%; justify-content: space-between; }
 }

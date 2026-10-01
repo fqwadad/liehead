@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class FollowupRead(BaseModel):
@@ -19,3 +19,18 @@ class DashboardSummary(BaseModel):
     overdue_count: int
     pending_recommendation_count: int
     interviewing_count: int
+
+
+class FollowupComplete(BaseModel):
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class FollowupHistoryRead(BaseModel):
+    id: int
+    candidate_id: int
+    action: str
+    due_at: datetime
+    completed_at: datetime
+    note: str | None
+
+    model_config = ConfigDict(from_attributes=True)

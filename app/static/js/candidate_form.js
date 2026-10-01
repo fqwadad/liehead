@@ -67,6 +67,41 @@ async function loadStageHistory() {
     }
 }
 
+async function loadFollowupHistory() {
+    const list = document.getElementById("followup-history-list");
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/followups`);
+        if (!response.ok) throw new Error("跟进记录加载失败。");
+        const histories = await response.json();
+        if (!histories.length) {
+            list.textContent = "暂无已完成跟进记录";
+            return;
+        }
+        list.replaceChildren();
+        for (const history of histories) {
+            const item = document.createElement("div");
+            item.className = "stage-history-item";
+            const heading = document.createElement("div");
+            const action = document.createElement("strong");
+            action.textContent = history.action;
+            const completedAt = document.createElement("time");
+            completedAt.textContent = `完成于 ${history.completed_at.replace("T", " ").slice(0, 16)}`;
+            heading.append(action, completedAt);
+            const dueAt = document.createElement("p");
+            dueAt.textContent = `原定时间：${history.due_at.replace("T", " ").slice(0, 16)}`;
+            item.append(heading, dueAt);
+            if (history.note) {
+                const note = document.createElement("p");
+                note.textContent = `备注：${history.note}`;
+                item.appendChild(note);
+            }
+            list.appendChild(item);
+        }
+    } catch (error) {
+        list.textContent = error.message;
+    }
+}
+
 function showResumeMessage(text, type) {
     const element = document.getElementById("resume-message");
     element.textContent = text;
@@ -150,6 +185,7 @@ async function loadInitialData() {
         stageSubmitButton.disabled = false;
         resumeSubmitButton.disabled = false;
         await loadStageHistory();
+        await loadFollowupHistory();
         await loadAttachments();
     } catch (error) {
         showMessage(error.message, "error");

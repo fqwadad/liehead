@@ -4,7 +4,7 @@
 <header class="page-header page-header-row">
     <div>
         <h1>跟进</h1>
-        <p>根据候选人资料中的“下次跟进时间”生成待办；点击候选人可修改时间和下一步动作。</p>
+        <p>根据候选人资料中的“下次跟进时间”生成待办；完成后可在候选人详情查看记录。</p>
     </div>
     <a class="secondary-button" href="/candidates">候选人列表</a>
 </header>
@@ -16,10 +16,11 @@
         <button class="secondary-button" type="button" data-period="overdue">逾期</button>
         <button class="secondary-button" type="button" data-period="all">全部</button>
     </div>
+    <div id="followup-message" class="form-message" role="status" hidden></div>
     <div id="followup-list" class="todo-list">正在加载……</div>
 </section>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/followups.js') }}?v=1"></script>
+<script src="{{ url_for('static', path='/js/followups.js') }}?v=2"></script>
 {% endblock %}
