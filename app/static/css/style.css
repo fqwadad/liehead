@@ -393,6 +393,15 @@ body {
 .backup-panel { margin-top: 20px; }
 .backup-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
 .backup-row:last-child { border-bottom: 0; }
+.followup-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.followup-filters .active { border-color: #1f2937; background: #1f2937; color: white; }
+.todo-list { color: #6b7280; }
+.todo-item { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid #e5e7eb; color: #1f2937; }
+.todo-item:last-child { border-bottom: 0; }
+.todo-item a { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+.todo-item a:hover { text-decoration: underline; }
+.todo-item small { display: block; margin-top: 5px; color: #6b7280; }
+.todo-item time { color: #6b7280; font-size: 13px; white-space: nowrap; }
 .resume-text-panel { max-width: 900px; margin-top: 20px; padding: 18px; border: 1px solid #d1d5db; border-radius: 7px; background: #f9fafb; }
 .resume-text-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .resume-text-heading h3 { margin: 0 0 8px; }
@@ -405,4 +414,5 @@ body {
     .form-grid { grid-template-columns: 1fr; }
     .page-header-row { align-items: flex-start; gap: 12px; }
     .attachment-item { align-items: flex-start; flex-direction: column; }
+    .todo-item { align-items: flex-start; flex-direction: column; gap: 5px; }
 }

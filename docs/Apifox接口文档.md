@@ -325,6 +325,34 @@ GET /api/v1/backups/{filename}/download
 
 成功返回 ZIP 文件；文件不存在或文件名无效返回 `404`。
 
+## 跟进与首页待办
+
+第一版直接使用候选人的 `next_followup_at` 和 `next_action` 字段，无需新增数据表。已软删除的候选人不参与统计。时间按运行 LieHead 的电脑本地日期计算；“本周”为今天至本周日。当前跟进列表为只读，点击候选人进入详情页调整提醒。
+
+### 跟进列表
+
+```http
+GET /api/v1/followups?period=today
+```
+
+`period` 可选 `today`、`week`、`overdue`、`all`，默认 `today`；返回候选人、岗位、下一步动作和跟进时间。
+
+### 首页统计
+
+```http
+GET /api/v1/dashboard/summary
+```
+
+返回今日待跟进、逾期待办、待推荐、面试中人数。
+
+### 首页待办
+
+```http
+GET /api/v1/dashboard/todos
+```
+
+返回逾期和今日待跟进事项，按跟进时间升序排列，最多 20 条。
+
 ## 后续新增接口时的约定
 
 - 路径保持 `/api/v1/...` 前缀。

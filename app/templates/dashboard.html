@@ -17,22 +17,22 @@
 
     <div class="stat-card">
         <span>今日待跟进</span>
-        <strong>0</strong>
+        <strong id="today-count">—</strong>
     </div>
 
     <div class="stat-card">
         <span>逾期待办</span>
-        <strong>0</strong>
+        <strong id="overdue-count">—</strong>
     </div>
 
     <div class="stat-card">
         <span>待推荐</span>
-        <strong>0</strong>
+        <strong id="pending-recommendation-count">—</strong>
     </div>
 
     <div class="stat-card">
         <span>面试中</span>
-        <strong>0</strong>
+        <strong id="interviewing-count">—</strong>
     </div>
 
 </section>
@@ -42,10 +42,13 @@
 
     <h2>今日待办</h2>
 
-    <div class="empty-state">
-        暂无待办事项
-    </div>
+    <div id="dashboard-todos" class="todo-list">正在加载……</div>
+    <p class="form-hint"><a href="/followups">查看全部跟进 →</a></p>
 
 </section>
 
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/dashboard.js') }}?v=1"></script>
 {% endblock %}

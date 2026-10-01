@@ -12,7 +12,7 @@
 
     <link
         rel="stylesheet"
-        href="{{ url_for('static', path='/css/style.css') }}?v=8"
+        href="{{ url_for('static', path='/css/style.css') }}?v=9"
     >
 
     {% block extra_css %}
@@ -65,7 +65,7 @@
                     模板中心
                 </a>
 
-                <a class="nav-item" href="#">
+                <a class="nav-item {% if active_page == 'followups' %}active{% endif %}" href="/followups">
                     跟进
                 </a>
 
