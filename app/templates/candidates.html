@@ -33,7 +33,9 @@
         </select>
         <input id="city" type="search" placeholder="城市" aria-label="城市">
         <button class="secondary-button" type="submit">筛选</button>
+        <a id="export-candidates" class="secondary-button" href="/api/v1/candidates/export.csv">按当前条件导出 CSV</a>
     </form>
+    <p class="candidate-export-hint">导出文件包含候选人联系方式等个人信息，请妥善保存。</p>
 
     <div id="candidates-message" class="empty-state">正在加载候选人……</div>
     <div id="candidates-table-wrap" class="table-wrap" hidden>
@@ -51,5 +53,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidates.js') }}?v=1"></script>
+<script src="{{ url_for('static', path='/js/candidates.js') }}?v=2"></script>
 {% endblock %}

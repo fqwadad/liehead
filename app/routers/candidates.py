@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -14,6 +16,14 @@ from app.schemas.stage_history import StageChange, StageHistoryRead
 
 
 router = APIRouter(prefix="/api/v1/candidates", tags=["候选人"])
+STAGE_LABELS = {
+    "pending_contact": "待沟通", "communicating": "沟通中",
+    "pending_recommendation": "待推荐", "recommended": "已推荐",
+    "client_screening": "甲方筛选", "pending_interview": "待面试",
+    "interviewing": "面试中", "pending_feedback": "待反馈",
+    "offer": "Offer", "onboarded": "已入职", "paused": "暂缓",
+    "rejected": "淘汰", "candidate_withdrawn": "候选人放弃",
+}
 
 
 def existing_candidate(db: Session, candidate_id: int) -> Candidate:
@@ -28,6 +38,30 @@ def validate_job(db: Session, job_id: int | None) -> None:
         raise HTTPException(status_code=422, detail="目标岗位不存在")
 
 
+def candidate_filters(
+    keyword: str | None = None,
+    stage: CandidateStage | None = None,
+    job_id: int | None = None,
+    city: str | None = None,
+):
+    conditions = [Candidate.deleted_at.is_(None)]
+    if keyword:
+        pattern = f"%{keyword.strip()}%"
+        conditions.append(or_(
+            Candidate.name.ilike(pattern),
+            Candidate.phone.ilike(pattern),
+            Candidate.current_company.ilike(pattern),
+            Candidate.current_position.ilike(pattern),
+        ))
+    if stage:
+        conditions.append(Candidate.current_stage == stage)
+    if job_id is not None:
+        conditions.append(Candidate.job_id == job_id)
+    if city:
+        conditions.append(Candidate.city.ilike(f"%{city.strip()}%"))
+    return conditions
+
+
 @router.get("", response_model=list[CandidateRead], summary="获取候选人列表")
 def list_candidates(
     keyword: str | None = None,
@@ -36,22 +70,67 @@ def list_candidates(
     city: str | None = None,
     db: Session = Depends(get_db),
 ):
-    statement = select(Candidate).where(Candidate.deleted_at.is_(None))
-    if keyword:
-        pattern = f"%{keyword.strip()}%"
-        statement = statement.where(or_(
-            Candidate.name.ilike(pattern),
-            Candidate.phone.ilike(pattern),
-            Candidate.current_company.ilike(pattern),
-            Candidate.current_position.ilike(pattern),
-        ))
-    if stage:
-        statement = statement.where(Candidate.current_stage == stage)
-    if job_id is not None:
-        statement = statement.where(Candidate.job_id == job_id)
-    if city:
-        statement = statement.where(Candidate.city.ilike(f"%{city.strip()}%"))
+    statement = select(Candidate).where(*candidate_filters(keyword, stage, job_id, city))
     return db.scalars(statement.order_by(Candidate.id.desc())).all()
+
+
+def _csv_cell(value: object) -> str:
+    """防止用户填写的内容被 Excel 等表格软件当作公式执行。"""
+    if value is None:
+        return ""
+    text = str(value)
+    if text.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + text
+    return text
+
+
+@router.get(
+    "/export.csv", summary="按筛选条件导出候选人 CSV",
+    description="UTF-8 BOM 编码，可由 Excel 打开；包含个人信息，请妥善保管。",
+    response_class=Response,
+)
+def export_candidates_csv(
+    keyword: str | None = None,
+    stage: CandidateStage | None = None,
+    job_id: int | None = None,
+    city: str | None = None,
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(Candidate, Job.title)
+        .outerjoin(Job, Candidate.job_id == Job.id)
+        .where(*candidate_filters(keyword, stage, job_id, city))
+        .order_by(Candidate.id.desc())
+    )
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow([
+        "编号", "姓名", "性别", "电话", "微信", "邮箱", "城市",
+        "当前公司", "当前职位", "工作年限", "学历", "当前薪资", "期望薪资",
+        "目标岗位", "招聘进度", "下一步动作", "下次跟进时间", "备注", "创建时间",
+    ])
+    for candidate, job_title in rows:
+        writer.writerow([_csv_cell(value) for value in (
+            candidate.id, candidate.name, candidate.gender, candidate.phone,
+            candidate.wechat, candidate.email, candidate.city,
+            candidate.current_company, candidate.current_position,
+            candidate.work_years, candidate.education, candidate.current_salary,
+            candidate.expected_salary, job_title,
+            STAGE_LABELS.get(candidate.current_stage, candidate.current_stage),
+            candidate.next_action,
+            candidate.next_followup_at.strftime("%Y-%m-%d %H:%M") if candidate.next_followup_at else None,
+            candidate.notes,
+            candidate.created_at.strftime("%Y-%m-%d %H:%M") if candidate.created_at else None,
+        )])
+    filename = f"liehead_candidates_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    return Response(
+        content=b"\xef\xbb\xbf" + output.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.post(

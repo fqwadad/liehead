@@ -3,13 +3,13 @@ import zipfile
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import DATA_DIR, get_db
-from app.models import Attachment
+from app.models import Attachment, Candidate
 from app.routers.candidates import existing_candidate
 from app.schemas.attachment import AttachmentRead, AttachmentTextRead
 from app.services.resume_text import ResumeTextError, extract_resume_text
@@ -69,6 +69,7 @@ def validate_resume_file(path: Path, suffix: str) -> None:
     description="支持 PDF、DOCX、TXT，单个文件最大 20 MB。文件保存在本地数据目录。",
     responses={
         404: {"description": "候选人不存在"},
+        409: {"description": "文件内容与已有简历相同；可确认后重新上传"},
         413: {"description": "文件超过 20 MB"},
         422: {"description": "文件类型或内容无效"},
     },
@@ -76,6 +77,7 @@ def validate_resume_file(path: Path, suffix: str) -> None:
 def upload_resume(
     candidate_id: int,
     file: UploadFile = File(description="简历文件（PDF、DOCX 或 TXT）"),
+    allow_duplicate: bool = Form(default=False, description="确认重复内容后仍然上传"),
     db: Session = Depends(get_db),
 ):
     existing_candidate(db, candidate_id)
@@ -109,6 +111,31 @@ def upload_resume(
         if size == 0:
             raise HTTPException(status_code=422, detail="不能上传空文件")
         validate_resume_file(part, suffix)
+        if not allow_duplicate:
+            matches = db.execute(
+                select(Attachment, Candidate.name)
+                .join(Candidate, Attachment.candidate_id == Candidate.id)
+                .where(
+                    Attachment.type == "resume",
+                    Attachment.file_hash == digest.hexdigest(),
+                    Candidate.deleted_at.is_(None),
+                )
+                .order_by(Attachment.id.desc())
+                .limit(10)
+            ).all()
+            if matches:
+                raise HTTPException(status_code=409, detail={
+                    "message": "发现内容相同的已有简历，请核对后决定是否仍然上传",
+                    "matches": [
+                        {
+                            "attachment_id": attachment.id,
+                            "candidate_id": attachment.candidate_id,
+                            "candidate_name": candidate_name,
+                            "original_name": attachment.original_name,
+                        }
+                        for attachment, candidate_name in matches
+                    ],
+                })
         part.replace(target)
 
         attachment = Attachment(

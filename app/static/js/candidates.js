@@ -12,6 +12,7 @@ const message = document.getElementById("candidates-message");
 const tableWrap = document.getElementById("candidates-table-wrap");
 const list = document.getElementById("candidates-list");
 const jobFilter = document.getElementById("job_id");
+const exportLink = document.getElementById("export-candidates");
 let jobNames = new Map();
 
 function escapeHtml(value) {
@@ -33,19 +34,22 @@ async function loadJobs() {
     }
 }
 
-async function loadCandidates() {
-    message.hidden = false;
-    message.textContent = "正在加载候选人……";
-    tableWrap.hidden = true;
-
+function currentFilterParams() {
     const params = new URLSearchParams();
     for (const id of ["keyword", "stage", "job_id", "city"]) {
         const value = document.getElementById(id).value.trim();
         if (value) params.set(id, value);
     }
+    return params;
+}
+
+async function loadCandidates() {
+    message.hidden = false;
+    message.textContent = "正在加载候选人……";
+    tableWrap.hidden = true;
 
     try {
-        const response = await fetch(`/api/v1/candidates?${params}`);
+        const response = await fetch(`/api/v1/candidates?${currentFilterParams()}`);
         if (!response.ok) throw new Error("候选人加载失败，请稍后重试。");
         const candidates = await response.json();
         list.replaceChildren();
@@ -76,6 +80,11 @@ async function loadCandidates() {
 filters.addEventListener("submit", event => {
     event.preventDefault();
     loadCandidates();
+});
+
+exportLink.addEventListener("click", () => {
+    const params = currentFilterParams().toString();
+    exportLink.href = `/api/v1/candidates/export.csv${params ? `?${params}` : ""}`;
 });
 
 Promise.all([loadJobs()]).then(loadCandidates).catch(error => {

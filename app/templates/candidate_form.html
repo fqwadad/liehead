@@ -79,6 +79,7 @@
             <span class="form-hint">支持 PDF、DOCX、TXT，单个文件不超过 20 MB。</span>
         </div>
         <button id="resume-submit-button" class="primary-button" type="submit">上传简历</button>
+        <div id="resume-duplicate-warning" class="duplicate-warning" role="alert" hidden></div>
         <div id="resume-message" class="form-message" role="status" hidden></div>
     </form>
     <div id="attachment-list" class="attachment-list">正在加载简历……</div>
@@ -138,5 +139,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=6"></script>
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=7"></script>
 {% endblock %}

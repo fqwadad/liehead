@@ -353,6 +353,7 @@ body {
 }
 
 .candidate-filters #keyword { flex: 2; min-width: 220px; }
+.candidate-export-hint { margin: -8px 0 18px; color: #6b7280; font-size: 13px; }
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; text-align: left; }
 .data-table th, .data-table td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }

@@ -6,6 +6,8 @@ const stageForm = document.getElementById("stage-form");
 const stageSubmitButton = document.getElementById("stage-submit-button");
 const resumeForm = document.getElementById("resume-form");
 const resumeSubmitButton = document.getElementById("resume-submit-button");
+const resumeDuplicateWarning = document.getElementById("resume-duplicate-warning");
+let confirmedDuplicateResume = null;
 const duplicateWarning = document.getElementById("duplicate-warning");
 let confirmedDuplicateContacts = null;
 const stageNames = {
@@ -133,6 +135,28 @@ function showResumeMessage(text, type) {
     element.textContent = text;
     element.className = `form-message ${type}`;
     element.hidden = false;
+}
+
+function showResumeDuplicateWarning(matches) {
+    const heading = document.createElement("strong");
+    heading.textContent = "发现内容相同的简历，请先核对：";
+    const list = document.createElement("ul");
+    for (const match of matches) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `/candidates/${match.candidate_id}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = match.candidate_name;
+        const filename = document.createElement("span");
+        filename.textContent = ` · ${match.original_name}`;
+        item.append(link, filename);
+        list.appendChild(item);
+    }
+    const hint = document.createElement("p");
+    hint.textContent = "确认仍需保留一份副本时，再点击“仍然上传”。";
+    resumeDuplicateWarning.replaceChildren(heading, list, hint);
+    resumeDuplicateWarning.hidden = false;
 }
 
 async function loadAttachments() {
@@ -304,6 +328,7 @@ for (const id of ["phone", "wechat", "email"]) {
 
 resumeForm?.addEventListener("submit", async event => {
     event.preventDefault();
+    document.getElementById("resume-message").hidden = true;
     const file = document.getElementById("resume-file").files[0];
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
@@ -312,6 +337,7 @@ resumeForm?.addEventListener("submit", async event => {
     }
     const body = new FormData();
     body.append("file", file);
+    if (confirmedDuplicateResume === file) body.append("allow_duplicate", "true");
     resumeSubmitButton.disabled = true;
     resumeSubmitButton.textContent = "上传中……";
     try {
@@ -320,19 +346,32 @@ resumeForm?.addEventListener("submit", async event => {
         });
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
+            if (response.status === 409 && Array.isArray(error.detail?.matches)) {
+                confirmedDuplicateResume = file;
+                showResumeDuplicateWarning(error.detail.matches);
+                return;
+            }
             const detail = typeof error.detail === "string"
                 ? error.detail : error.detail?.[0]?.msg || "上传失败，请稍后重试。";
             throw new Error(detail);
         }
         resumeForm.reset();
+        confirmedDuplicateResume = null;
+        resumeDuplicateWarning.hidden = true;
         showResumeMessage("简历已上传。", "success");
         await loadAttachments();
     } catch (error) {
         showResumeMessage(error.message, "error");
     } finally {
         resumeSubmitButton.disabled = false;
-        resumeSubmitButton.textContent = "上传简历";
+        resumeSubmitButton.textContent = confirmedDuplicateResume === file ? "仍然上传" : "上传简历";
     }
+});
+
+document.getElementById("resume-file")?.addEventListener("change", () => {
+    confirmedDuplicateResume = null;
+    resumeDuplicateWarning.hidden = true;
+    resumeSubmitButton.textContent = "上传简历";
 });
 
 document.getElementById("attachment-list")?.addEventListener("click", async event => {
