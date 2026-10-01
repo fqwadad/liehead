@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-header">
+    <h1>设置</h1>
+    <p>先配置 AI 服务，再测试连接；不配置也能继续使用候选人和岗位功能。</p>
+</header>
+
+<section class="panel ai-settings-panel">
+    <h2>AI 模型连接</h2>
+    <p>当前使用兼容 Chat Completions 的模型接口。API Key 只从服务端环境变量读取，不会显示在网页或接口响应中。</p>
+    <dl class="ai-config-list">
+        <div><dt>接口地址</dt><dd id="ai-base-url">读取中……</dd></div>
+        <div><dt>模型</dt><dd id="ai-model">读取中……</dd></div>
+        <div><dt>API Key</dt><dd id="ai-key-status">读取中……</dd></div>
+    </dl>
+    <details class="ai-config-help">
+        <summary>如何配置？</summary>
+        <p>先停止服务，在启动 LieHead 的同一个 PowerShell 窗口设置以下变量，再启动服务。地址和模型名由你选择的服务商提供；不要把真实密钥提交到 Git。</p>
+        <pre>$env:LIEHEAD_AI_BASE_URL = "服务商提供的 API 基础地址"
+$env:LIEHEAD_AI_MODEL = "服务商提供的模型名"
+$secret = Read-Host "API Key" -AsSecureString
+$env:LIEHEAD_AI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Password
+.\.venv\Scripts\python.exe run.py</pre>
+        <p>这些变量只在当前 PowerShell 窗口有效。配置有疑问时，先确定要使用的模型服务商。</p>
+    </details>
+    <button id="ai-test-button" class="primary-button" type="button" disabled>测试连接</button>
+    <div id="ai-test-message" class="form-message" role="status" hidden></div>
+    <p class="form-hint ai-privacy-hint">连接测试只发送一条短消息，不包含简历或候选人资料；模型服务商可能计费。将来使用 AI 简历分析时，需要你主动点击并确认发送。</p>
+</section>
+
+<section class="panel ai-settings-panel backup-panel">
+    <h2>数据备份</h2>
+    <p>备份包含候选人、岗位、进度等数据库记录，以及已上传的简历。文件保存在本机 <code>data/backups/</code>，可下载后另存到移动硬盘或其他安全位置。</p>
+    <button id="backup-create-button" class="primary-button" type="button">立即备份</button>
+    <div id="backup-message" class="form-message" role="status" hidden></div>
+    <h3>已有备份</h3>
+    <div id="backup-list">正在加载……</div>
+    <p class="form-hint ai-privacy-hint">备份包含个人信息，请勿上传到公开仓库或随意分享。当前仅支持创建与下载；恢复功能尚未开放。</p>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/settings.js') }}?v=2"></script>
+{% endblock %}

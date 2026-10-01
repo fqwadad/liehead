@@ -7,6 +7,8 @@ from fastapi.templating import Jinja2Templates
 from app.database import Base, engine
 from app.models import Attachment, Candidate, Job, StageHistory
 from app.routers.attachments import attachment_router, candidate_router
+from app.routers.ai import router as ai_router
+from app.routers.backups import router as backups_router
 from app.routers.candidates import router as candidates_router
 from app.routers.jobs import router as jobs_router
 # 计算项目根目录：当前文件所在目录的绝对路径
@@ -20,6 +22,8 @@ app.include_router(jobs_router)
 app.include_router(candidates_router)
 app.include_router(candidate_router)
 app.include_router(attachment_router)
+app.include_router(ai_router)
+app.include_router(backups_router)
 # 根据所有 Model 自动创建数据库表
 Base.metadata.create_all(bind=engine)
 # 挂载静态文件目录
@@ -106,6 +110,15 @@ async def candidate_detail_page(request: Request, candidate_id: int):
         request=request,
         name="candidate_form.html",
         context={"page_title": "候选人详情", "active_page": "candidates", "candidate_id": candidate_id},
+    )
+
+
+@app.get("/settings", response_class=HTMLResponse, include_in_schema=False)
+async def settings_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="settings.html",
+        context={"page_title": "设置", "active_page": "settings"},
     )
 
 

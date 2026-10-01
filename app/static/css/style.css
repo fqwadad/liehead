@@ -380,6 +380,19 @@ body {
 .attachment-item strong, .attachment-item small { display: block; overflow-wrap: anywhere; }
 .attachment-item small { margin-top: 5px; color: #6b7280; }
 .attachment-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.ai-settings-panel { max-width: 760px; }
+.ai-settings-panel p { line-height: 1.7; }
+.ai-config-list { margin: 20px 0; border-top: 1px solid #e5e7eb; }
+.ai-config-list > div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
+.ai-config-list dt { color: #6b7280; }
+.ai-config-list dd { margin: 0; overflow-wrap: anywhere; }
+.ai-privacy-hint { margin: 16px 0 0; }
+.ai-config-help { margin: 18px 0; }
+.ai-config-help summary { cursor: pointer; color: #1d4ed8; }
+.ai-config-help pre { overflow: auto; padding: 14px; border-radius: 7px; background: #f3f4f6; line-height: 1.6; }
+.backup-panel { margin-top: 20px; }
+.backup-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
+.backup-row:last-child { border-bottom: 0; }
 .resume-text-panel { max-width: 900px; margin-top: 20px; padding: 18px; border: 1px solid #d1d5db; border-radius: 7px; background: #f9fafb; }
 .resume-text-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .resume-text-heading h3 { margin: 0 0 8px; }

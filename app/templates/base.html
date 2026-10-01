@@ -12,7 +12,7 @@
 
     <link
         rel="stylesheet"
-        href="{{ url_for('static', path='/css/style.css') }}?v=6"
+        href="{{ url_for('static', path='/css/style.css') }}?v=8"
     >
 
     {% block extra_css %}
@@ -81,14 +81,14 @@
 
             <div class="sidebar-bottom">
 
-                <a class="nav-item" href="#">
+                <a class="nav-item {% if active_page == 'settings' %}active{% endif %}" href="/settings">
                     设置
                 </a>
 
                 <div class="status">
                     ● 本地数据
                     <br>
-                    ● AI 未配置
+                    <span id="ai-sidebar-status">● AI 未配置</span>
                 </div>
 
             </div>

@@ -1,0 +1,117 @@
+"""创建包含 SQLite 一致性快照和候选人附件的本地 ZIP 备份。"""
+
+import json
+import re
+import sqlite3
+import tempfile
+import zipfile
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+from uuid import uuid4
+
+from app.database import DATA_DIR
+
+
+BACKUP_DIR = DATA_DIR / "backups"
+BACKUP_NAME = re.compile(r"^liehead-backup-\d{8}-\d{6}-[0-9a-f]{8}\.zip$")
+
+
+class BackupError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class BackupInfo:
+    filename: str
+    size_bytes: int
+    created_at: datetime
+
+
+def _backup_info(path: Path) -> BackupInfo:
+    stat = path.stat()
+    return BackupInfo(
+        filename=path.name,
+        size_bytes=stat.st_size,
+        created_at=datetime.fromtimestamp(stat.st_mtime),
+    )
+
+
+def list_backups(backup_dir: Path = BACKUP_DIR) -> list[BackupInfo]:
+    if not backup_dir.is_dir():
+        return []
+    paths = (
+        path for path in backup_dir.iterdir()
+        if path.is_file() and BACKUP_NAME.fullmatch(path.name) and not path.is_symlink()
+    )
+    return sorted((_backup_info(path) for path in paths), key=lambda item: item.filename, reverse=True)
+
+
+def get_backup_path(filename: str, backup_dir: Path = BACKUP_DIR) -> Path:
+    if not BACKUP_NAME.fullmatch(filename):
+        raise BackupError("备份文件名无效")
+    path = backup_dir / filename
+    if not path.is_file() or path.is_symlink():
+        raise BackupError("备份文件不存在")
+    return path
+
+
+def create_backup(data_dir: Path = DATA_DIR, backup_dir: Path = BACKUP_DIR) -> BackupInfo:
+    database = data_dir / "liehead.db"
+    if not database.is_file() or database.is_symlink():
+        raise BackupError("本地数据库不存在，无法备份")
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    created_at = datetime.now()
+    filename = f"liehead-backup-{created_at:%Y%m%d-%H%M%S}-{uuid4().hex[:8]}.zip"
+    target = backup_dir / filename
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="liehead-backup-", dir=backup_dir) as temp:
+            snapshot = Path(temp) / "liehead.db"
+            partial = Path(temp) / "backup.zip"
+            database_uri = f"file:{quote(database.as_posix(), safe='/:')}?mode=ro"
+            with closing(sqlite3.connect(database_uri, uri=True)) as source:
+                with closing(sqlite3.connect(snapshot)) as destination:
+                    source.backup(destination)
+                    check = destination.execute("PRAGMA integrity_check").fetchone()
+                    if check != ("ok",):
+                        raise BackupError("数据库快照完整性检查失败")
+
+            with closing(sqlite3.connect(snapshot)) as saved_database:
+                stored_paths = [row[0] for row in saved_database.execute(
+                    "SELECT stored_path FROM attachments ORDER BY id"
+                )]
+
+            attachment_count = 0
+            with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.write(snapshot, "data/liehead.db")
+                for stored_path in dict.fromkeys(stored_paths):
+                    relative = Path(stored_path)
+                    if (
+                        relative.is_absolute() or len(relative.parts) < 2
+                        or relative.parts[0] != "candidates" or ".." in relative.parts
+                    ):
+                        raise BackupError("数据库中存在无效的附件路径，备份已停止")
+                    path = (data_dir / relative).resolve()
+                    if not path.is_relative_to(data_dir.resolve()) or not path.is_file():
+                        raise BackupError("有简历文件丢失或超出数据目录，备份已停止")
+                    archive.write(path, (Path("data") / relative).as_posix())
+                    attachment_count += 1
+                archive.writestr("manifest.json", json.dumps({
+                    "format_version": 1,
+                    "created_at": created_at.isoformat(timespec="seconds"),
+                    "attachment_count": attachment_count,
+                    "contents": ["data/liehead.db", "data/candidates/"],
+                }, ensure_ascii=False, indent=2))
+            with zipfile.ZipFile(partial) as archive:
+                bad_file = archive.testzip()
+                if bad_file is not None:
+                    raise BackupError(f"备份文件校验失败：{bad_file}")
+            partial.replace(target)
+    except BackupError:
+        raise
+    except (OSError, sqlite3.Error, zipfile.BadZipFile) as exc:
+        raise BackupError("创建备份失败，请检查磁盘空间和数据文件") from exc
+    return _backup_info(target)

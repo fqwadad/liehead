@@ -3,6 +3,7 @@
 *.py[cod]
 data/*.db
 data/candidates/
+data/backups/
 .env
 uploads/
 generated/

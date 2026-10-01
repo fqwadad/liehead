@@ -277,6 +277,54 @@ DELETE /api/v1/attachments/{attachment_id}
 
 成功返回 `204`，同时从本地数据目录删除文件。候选人详情页会先要求二次确认。
 
+## AI 配置与连接测试
+
+AI 服务通过服务端环境变量 `LIEHEAD_AI_BASE_URL`、`LIEHEAD_AI_MODEL`、`LIEHEAD_AI_API_KEY` 配置。API Key 不保存在数据库，也不会出现在接口响应中。当前使用 Chat Completions 风格接口；未配置 AI 时，其他业务照常工作。
+
+### 查看配置状态
+
+```http
+GET /api/v1/ai/config
+```
+
+返回 `configured`、`base_url`、`model`、`key_configured`，不返回 API Key。
+
+### 测试模型连接
+
+```http
+POST /api/v1/ai/test
+```
+
+只发送一条不含简历和候选人资料的短消息。成功返回 `200`、`ok` 和 `reply`；配置缺失返回 `503`，服务商连接或响应异常返回 `502`。实际调用可能产生费用。
+
+## 本地数据备份
+
+备份 ZIP 包含 SQLite 一致性快照 `data/liehead.db`、数据库中登记的候选人简历文件及 `manifest.json`。备份保存在本机 `data/backups/`，该目录已加入 `.gitignore`。备份可能含个人信息，下载后请妥善保存。当前不提供恢复或删除接口。
+
+### 查看备份列表
+
+```http
+GET /api/v1/backups
+```
+
+返回按时间倒序排列的 `filename`、`size_bytes`、`created_at`。
+
+### 创建备份
+
+```http
+POST /api/v1/backups
+```
+
+成功返回 `201` 和备份元数据；数据库或简历文件不完整时返回 `500`，不会留下不完整的正式备份。
+
+### 下载备份
+
+```http
+GET /api/v1/backups/{filename}/download
+```
+
+成功返回 ZIP 文件；文件不存在或文件名无效返回 `404`。
+
 ## 后续新增接口时的约定
 
 - 路径保持 `/api/v1/...` 前缀。
