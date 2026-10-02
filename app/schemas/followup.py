@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.candidate import CandidateStage
+
 
 class FollowupRead(BaseModel):
     candidate_id: int
@@ -19,6 +21,12 @@ class DashboardSummary(BaseModel):
     overdue_count: int
     pending_recommendation_count: int
     interviewing_count: int
+
+
+class DashboardStageCount(BaseModel):
+    stage: CandidateStage
+    label: str
+    count: int
 
 
 class FollowupComplete(BaseModel):

@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Candidate, FollowupHistory, Job
-from app.routers.candidates import existing_candidate
+from app.routers.candidates import STAGE_LABELS, existing_candidate
 from app.schemas.followup import (
-    DashboardSummary, FollowupComplete, FollowupHistoryRead, FollowupRead,
+    DashboardStageCount, DashboardSummary, FollowupComplete,
+    FollowupHistoryRead, FollowupRead,
 )
 
 
@@ -125,6 +126,20 @@ def dashboard_summary(db: Session = Depends(get_db)):
         pending_recommendation_count=count(Candidate.current_stage == "pending_recommendation"),
         interviewing_count=count(Candidate.current_stage == "interviewing"),
     )
+
+
+@dashboard_router.get(
+    "/stages", response_model=list[DashboardStageCount], summary="获取各招聘阶段人数",
+    description="只统计未删除的候选人，包含人数为零的阶段。",
+)
+def dashboard_stages(db: Session = Depends(get_db)):
+    counts = dict(db.execute(
+        select(Candidate.current_stage, func.count(Candidate.id))
+        .where(Candidate.deleted_at.is_(None))
+        .group_by(Candidate.current_stage)
+    ).all())
+    return [DashboardStageCount(stage=stage, label=label, count=counts.get(stage, 0))
+            for stage, label in STAGE_LABELS.items()]
 
 
 @dashboard_router.get("/todos", response_model=list[FollowupRead], summary="获取今日及逾期待办")

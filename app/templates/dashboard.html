@@ -15,26 +15,31 @@
 
 <section class="stats">
 
-    <div class="stat-card">
+    <a class="stat-card stat-card-link" href="/followups?period=today">
         <span>今日待跟进</span>
         <strong id="today-count">—</strong>
-    </div>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card stat-card-link" href="/followups?period=overdue">
         <span>逾期待办</span>
         <strong id="overdue-count">—</strong>
-    </div>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card stat-card-link" href="/candidates?stage=pending_recommendation">
         <span>待推荐</span>
         <strong id="pending-recommendation-count">—</strong>
-    </div>
+    </a>
 
-    <div class="stat-card">
+    <a class="stat-card stat-card-link" href="/candidates?stage=interviewing">
         <span>面试中</span>
         <strong id="interviewing-count">—</strong>
-    </div>
+    </a>
 
+</section>
+
+<section class="panel dashboard-stages-panel">
+    <h2>招聘阶段人数</h2>
+    <div id="dashboard-stages" class="stage-count-grid">正在加载……</div>
 </section>
 
 
@@ -50,5 +55,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/dashboard.js') }}?v=1"></script>
+<script src="{{ url_for('static', path='/js/dashboard.js') }}?v=2"></script>
 {% endblock %}

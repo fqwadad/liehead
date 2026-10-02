@@ -78,5 +78,10 @@ followupList.addEventListener("click", async event => {
     }
 });
 
-periodButtons.forEach(button => button.addEventListener("click", () => loadFollowups(button.dataset.period)));
-loadFollowups("today");
+periodButtons.forEach(button => button.addEventListener("click", () => {
+    const period = button.dataset.period;
+    window.history.replaceState(null, "", `/followups?period=${period}`);
+    loadFollowups(period);
+}));
+const requestedPeriod = new URLSearchParams(window.location.search).get("period");
+loadFollowups(["today", "week", "overdue", "all"].includes(requestedPeriod) ? requestedPeriod : "today");

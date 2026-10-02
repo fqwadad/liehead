@@ -67,6 +67,14 @@ class FollowupTests(unittest.TestCase):
         })
         todos = self.client.get("/api/v1/dashboard/todos").json()
         self.assertEqual([item["candidate_name"] for item in todos], ["逾期", "今天"])
+        stages = self.client.get("/api/v1/dashboard/stages")
+        self.assertEqual(stages.status_code, 200)
+        stage_counts = {item["stage"]: item["count"] for item in stages.json()}
+        self.assertEqual(stage_counts["pending_recommendation"], 1)
+        self.assertEqual(stage_counts["interviewing"], 1)
+        self.assertEqual(stage_counts["pending_contact"], 1)
+        self.assertEqual(stage_counts["offer"], 0)
+        self.assertEqual(len(stage_counts), 13)
 
     def test_unknown_period_is_rejected(self):
         response = self.client.get("/api/v1/followups?period=tomorrow")

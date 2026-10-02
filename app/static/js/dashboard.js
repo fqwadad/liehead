@@ -1,4 +1,5 @@
 const dashboardTodos = document.getElementById("dashboard-todos");
+const dashboardStages = document.getElementById("dashboard-stages");
 
 function renderTodo(todo) {
     const item = document.createElement("div");
@@ -41,3 +42,27 @@ async function loadDashboard() {
 }
 
 loadDashboard();
+
+async function loadStageCounts() {
+    try {
+        const response = await fetch("/api/v1/dashboard/stages");
+        if (!response.ok) throw new Error("招聘阶段统计加载失败，请刷新重试。");
+        const stages = await response.json();
+        dashboardStages.replaceChildren();
+        for (const stage of stages) {
+            const link = document.createElement("a");
+            link.className = "stage-count-card";
+            link.href = `/candidates?stage=${encodeURIComponent(stage.stage)}`;
+            const label = document.createElement("span");
+            label.textContent = stage.label;
+            const count = document.createElement("strong");
+            count.textContent = stage.count;
+            link.append(label, count);
+            dashboardStages.appendChild(link);
+        }
+    } catch (error) {
+        dashboardStages.textContent = error.message;
+    }
+}
+
+loadStageCounts();

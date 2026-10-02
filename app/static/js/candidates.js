@@ -51,6 +51,17 @@ function currentFilterParams() {
     return params;
 }
 
+function applyUrlFilters() {
+    const params = new URLSearchParams(window.location.search);
+    for (const id of ["keyword", "stage", "job_id", "city"]) {
+        const value = params.get(id);
+        if (value === null) continue;
+        const input = document.getElementById(id);
+        input.value = value;
+        if (input.tagName === "SELECT" && input.value !== value) input.value = "";
+    }
+}
+
 async function loadCandidates() {
     message.hidden = false;
     message.textContent = "正在加载候选人……";
@@ -87,6 +98,8 @@ async function loadCandidates() {
 
 filters.addEventListener("submit", event => {
     event.preventDefault();
+    const params = currentFilterParams().toString();
+    window.history.replaceState(null, "", `/candidates${params ? `?${params}` : ""}`);
     loadCandidates();
 });
 
@@ -209,6 +222,9 @@ importConfirmButton.addEventListener("click", async () => {
     }
 });
 
-Promise.all([loadJobs()]).then(loadCandidates).catch(error => {
+loadJobs().then(() => {
+    applyUrlFilters();
+    loadCandidates();
+}).catch(error => {
     message.textContent = error.message;
 });
