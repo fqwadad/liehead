@@ -209,7 +209,13 @@ async function loadInitialData() {
             option.textContent = job.title;
             jobSelect.appendChild(option);
         }
-        if (!candidateId) return;
+        if (!candidateId) {
+            const requestedJobId = new URLSearchParams(window.location.search).get("job_id");
+            if (requestedJobId && Array.from(jobSelect.options).some(option => option.value === requestedJobId)) {
+                jobSelect.value = requestedJobId;
+            }
+            return;
+        }
         const response = await fetch(`/api/v1/candidates/${candidateId}`);
         if (response.status === 404) throw new Error("该候选人不存在或已被删除。");
         if (!response.ok) throw new Error("候选人资料加载失败。");

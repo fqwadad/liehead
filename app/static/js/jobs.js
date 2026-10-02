@@ -3,11 +3,20 @@ async function loadJobs() {
     const loadingElement = document.getElementById("jobs-loading");
     const emptyElement = document.getElementById("jobs-empty");
     const listElement = document.getElementById("jobs-list");
+    const params = new URLSearchParams();
+    const keyword = document.getElementById("job-keyword").value.trim();
+    const status = document.getElementById("job-status").value;
+    if (keyword) params.set("keyword", keyword);
+    if (status) params.set("status", status);
+    loadingElement.textContent = "正在加载岗位……";
+    loadingElement.style.display = "block";
+    emptyElement.style.display = "none";
+    listElement.replaceChildren();
 
     try {
 
         // 请求 FastAPI 的岗位接口
-        const response = await fetch("/api/v1/jobs");
+        const response = await fetch(`/api/v1/jobs/overview?${params}`);
 
         if (!response.ok) {
             throw new Error("岗位数据加载失败");
@@ -20,6 +29,7 @@ async function loadJobs() {
 
         // 如果没有岗位
         if (jobs.length === 0) {
+            emptyElement.textContent = params.toString() ? "暂无符合条件的岗位" : "暂无岗位";
             emptyElement.style.display = "block";
             return;
         }
@@ -51,6 +61,10 @@ async function loadJobs() {
                         </span>
 
                     </div>
+
+                    <a class="job-candidate-count" href="/candidates?job_id=${job.id}">
+                        关联候选人 ${job.candidate_count} 人
+                    </a>
 
                     <p>
                         ${escapeHtml(job.description || "暂无岗位描述")}
@@ -109,8 +123,21 @@ function formatJobStatus(status) {
 }
 
 
-// 页面加载完成以后自动读取岗位
-document.addEventListener(
-    "DOMContentLoaded",
-    loadJobs
-);
+document.addEventListener("DOMContentLoaded", () => {
+    const params = new URLSearchParams(window.location.search);
+    document.getElementById("job-keyword").value = params.get("keyword") || "";
+    const status = params.get("status") || "";
+    const statusSelect = document.getElementById("job-status");
+    statusSelect.value = status;
+    if (statusSelect.value !== status) statusSelect.value = "";
+    document.getElementById("jobs-filters").addEventListener("submit", event => {
+        event.preventDefault();
+        const nextParams = new URLSearchParams();
+        const keyword = document.getElementById("job-keyword").value.trim();
+        if (keyword) nextParams.set("keyword", keyword);
+        if (statusSelect.value) nextParams.set("status", statusSelect.value);
+        window.history.replaceState(null, "", `/jobs${nextParams.toString() ? `?${nextParams}` : ""}`);
+        loadJobs();
+    });
+    loadJobs();
+});

@@ -22,6 +22,17 @@
 
 <section class="panel">
 
+    <form id="jobs-filters" class="candidate-filters">
+        <input id="job-keyword" type="search" placeholder="搜索岗位名称" aria-label="搜索岗位名称">
+        <select id="job-status" aria-label="招聘状态">
+            <option value="">全部状态</option>
+            <option value="active">招聘中</option>
+            <option value="paused">暂停</option>
+            <option value="closed">已关闭</option>
+        </select>
+        <button class="secondary-button" type="submit">筛选</button>
+    </form>
+
     <div id="jobs-loading" class="empty-state">
         正在加载岗位……
     </div>
@@ -47,6 +58,6 @@
 
 {% block extra_js %}
 
-<script src="{{ url_for('static', path='/js/jobs.js') }}?v=2"></script>
+<script src="{{ url_for('static', path='/js/jobs.js') }}?v=3"></script>
 
 {% endblock %}

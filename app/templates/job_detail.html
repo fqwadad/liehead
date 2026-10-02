@@ -90,11 +90,20 @@
 
 </section>
 
+<section id="job-candidates-panel" class="panel stage-panel" hidden>
+    <div class="job-candidates-heading">
+        <h2>关联候选人 <small id="job-candidates-count"></small></h2>
+        <a class="secondary-button" href="/candidates/new?job_id={{ job_id }}">+ 为此岗位新增候选人</a>
+    </div>
+    <div id="job-candidates-list" class="job-candidates-list">正在加载候选人……</div>
+    <p class="job-candidates-more"><a href="/candidates?job_id={{ job_id }}">在候选人列表查看全部 →</a></p>
+</section>
+
 {% endblock %}
 
 
 {% block extra_js %}
 
-<script src="{{ url_for('static', path='/js/job_detail.js') }}"></script>
+<script src="{{ url_for('static', path='/js/job_detail.js') }}?v=2"></script>
 
 {% endblock %}

@@ -5,6 +5,53 @@ const form = document.getElementById("job-form");
 const messageElement = document.getElementById("form-message");
 const submitButton = document.getElementById("submit-button");
 const deleteButton = document.getElementById("delete-button");
+const jobCandidatesPanel = document.getElementById("job-candidates-panel");
+const jobCandidatesList = document.getElementById("job-candidates-list");
+const stageNames = {
+    pending_contact: "待沟通", communicating: "沟通中",
+    pending_recommendation: "待推荐", recommended: "已推荐",
+    client_screening: "甲方筛选", pending_interview: "待面试",
+    interviewing: "面试中", pending_feedback: "待反馈",
+    offer: "Offer", onboarded: "已入职", paused: "暂缓",
+    rejected: "淘汰", candidate_withdrawn: "候选人放弃"
+};
+
+
+async function loadJobCandidates() {
+    try {
+        const response = await fetch(`/api/v1/candidates?job_id=${encodeURIComponent(jobId)}`);
+        if (!response.ok) throw new Error("关联候选人加载失败，请刷新重试。");
+        const candidates = await response.json();
+        document.getElementById("job-candidates-count").textContent = `（${candidates.length}）`;
+        jobCandidatesList.replaceChildren();
+        if (!candidates.length) {
+            jobCandidatesList.textContent = "这个岗位暂未关联候选人";
+            return;
+        }
+        for (const candidate of candidates.slice(0, 10)) {
+            const item = document.createElement("div");
+            item.className = "job-candidate-item";
+            const details = document.createElement("div");
+            const link = document.createElement("a");
+            link.href = `/candidates/${candidate.id}`;
+            link.textContent = candidate.name;
+            const position = document.createElement("small");
+            position.textContent = candidate.current_position || "当前职位未填写";
+            details.append(link, position);
+            const progress = document.createElement("div");
+            progress.className = "job-candidate-progress";
+            const stage = document.createElement("strong");
+            stage.textContent = stageNames[candidate.current_stage] || candidate.current_stage;
+            const nextAction = document.createElement("small");
+            nextAction.textContent = candidate.next_action || "暂无下一步动作";
+            progress.append(stage, nextAction);
+            item.append(details, progress);
+            jobCandidatesList.appendChild(item);
+        }
+    } catch (error) {
+        jobCandidatesList.textContent = error.message;
+    }
+}
 
 
 async function loadJob() {
@@ -30,6 +77,8 @@ async function loadJob() {
 
         loadingElement.style.display = "none";
         form.style.display = "block";
+        jobCandidatesPanel.hidden = false;
+        loadJobCandidates();
 
     } catch (error) {
 

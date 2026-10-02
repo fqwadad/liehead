@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Candidate, Job
-from app.schemas.job import JobCreate, JobRead, JobUpdate
+from app.schemas.job import JobCreate, JobOverviewRead, JobRead, JobStatus, JobUpdate
 
 
 router = APIRouter(
@@ -55,6 +55,39 @@ def list_jobs(
     jobs = db.scalars(statement).all()
 
     return jobs
+
+
+@router.get(
+    "/overview", response_model=list[JobOverviewRead], summary="获取岗位列表汇总",
+    description="按岗位名称和招聘状态筛选，统计每个岗位关联的未删除候选人人数。",
+)
+def list_job_overview(
+    keyword: str | None = None,
+    status: JobStatus | None = None,
+    db: Session = Depends(get_db),
+):
+    statement = (
+        select(Job, func.count(Candidate.id).label("candidate_count"))
+        .outerjoin(Candidate, and_(
+            Candidate.job_id == Job.id,
+            Candidate.deleted_at.is_(None),
+        ))
+        .group_by(Job.id)
+        .order_by(Job.id.desc())
+    )
+    if keyword and keyword.strip():
+        statement = statement.where(Job.title.ilike(f"%{keyword.strip()}%"))
+    if status:
+        statement = statement.where(Job.status == status)
+    return [JobOverviewRead(
+        id=job.id,
+        title=job.title,
+        description=job.description,
+        location=job.location,
+        salary_range=job.salary_range,
+        status=job.status,
+        candidate_count=count,
+    ) for job, count in db.execute(statement)]
 
 
 @router.get(

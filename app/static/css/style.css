@@ -191,6 +191,8 @@ body {
     margin-bottom: 0;
     color: #666;
 }
+.job-candidate-count { display: inline-block; margin-top: 12px; color: #1d4ed8; font-size: 13px; text-decoration: none; }
+.job-candidate-count:hover { text-decoration: underline; }
 
 .job-meta {
     display: flex;
@@ -361,6 +363,7 @@ body {
 }
 
 .candidate-filters #keyword { flex: 2; min-width: 220px; }
+.candidate-filters #job-keyword { flex: 2; min-width: 220px; }
 .candidate-export-hint { margin: -8px 0 18px; color: #6b7280; font-size: 13px; }
 .candidate-import-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .candidate-import-form input[type="file"] { max-width: 100%; }
@@ -380,6 +383,18 @@ body {
 .readonly-value { padding: 10px 12px; background: #f3f4f6; border-radius: 7px; }
 .form-hint { color: #6b7280; font-size: 13px; margin: -5px 0 20px; }
 .stage-panel { margin-top: 20px; }
+.job-candidates-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.job-candidates-heading h2 { margin-bottom: 16px; }
+.job-candidates-heading small { color: #6b7280; font-size: 14px; font-weight: normal; }
+.job-candidates-list { color: #6b7280; }
+.job-candidate-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid #e5e7eb; color: #1f2937; }
+.job-candidate-item:last-child { border-bottom: 0; }
+.job-candidate-item a { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+.job-candidate-item a:hover { text-decoration: underline; }
+.job-candidate-item small { display: block; margin-top: 5px; color: #6b7280; }
+.job-candidate-progress { text-align: right; }
+.job-candidates-more { margin: 16px 0 0; }
+.job-candidates-more a { color: #1d4ed8; }
 .stage-history-list { max-width: 760px; color: #6b7280; }
 .stage-history-item { padding: 14px 0; border-bottom: 1px solid #e5e7eb; color: #1f2937; }
 .stage-history-item:first-child { padding-top: 0; }
@@ -436,6 +451,8 @@ body {
     .form-grid { grid-template-columns: 1fr; }
     .page-header-row { align-items: flex-start; gap: 12px; }
     .attachment-item { align-items: flex-start; flex-direction: column; }
+    .job-candidates-heading, .job-candidate-item { align-items: flex-start; flex-direction: column; }
+    .job-candidate-progress { text-align: left; }
     .todo-item { align-items: flex-start; flex-direction: column; gap: 5px; }
     .todo-actions { width: 100%; justify-content: space-between; }
 }

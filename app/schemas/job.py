@@ -77,3 +77,13 @@ class JobRead(JobCreate):
     model_config = ConfigDict(
         from_attributes=True
     )
+
+
+class JobOverviewRead(BaseModel):
+    id: int
+    title: str
+    description: str | None
+    location: str | None
+    salary_range: str | None
+    status: JobStatus
+    candidate_count: int
