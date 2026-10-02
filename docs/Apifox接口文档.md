@@ -286,9 +286,48 @@ GET /api/v1/candidates/{candidate_id}/stages
 
 成功返回 `200` 和按变更时间倒序排列的历史记录。每条记录包括原阶段 `from_stage`、新阶段 `to_stage`、说明 `note` 和变更时间 `created_at`。新建候选人时默认进入“待沟通”，不产生一条变更历史。
 
-## 简历附件接口
+## 沟通记录接口
 
-上传的简历文件保存在本地 `data/candidates/{candidate_id}/resumes/`。数据库仅保存文件元数据和相对路径。该目录已加入 `.gitignore`，不会随代码提交到 GitHub。
+沟通记录只保存在本地数据库，与招聘进度历史和已完成跟进记录分开。时间使用本机时间，不带时区。
+
+### 新增沟通记录
+
+```http
+POST /api/v1/candidates/{candidate_id}/communications
+Content-Type: application/json
+```
+
+请求示例：
+
+```json
+{
+  "communication_type": "wechat",
+  "occurred_at": "2026-10-02T10:30:00",
+  "content": "已确认求职意向，下周可安排面试。"
+}
+```
+
+`communication_type` 可选 `boss`、`wechat`、`phone`、`other`；`content` 必填，去除首尾空白后最多 5000 字。成功返回 `201` 和记录信息；字段无效返回 `422`，候选人不存在或已删除返回 `404`。
+
+### 获取沟通记录
+
+```http
+GET /api/v1/candidates/{candidate_id}/communications
+```
+
+成功返回 `200`，按沟通时间倒序排列；候选人不存在或已删除返回 `404`。
+
+### 删除沟通记录
+
+```http
+DELETE /api/v1/candidates/{candidate_id}/communications/{communication_id}
+```
+
+成功返回 `204`。只能删除该候选人的记录；记录不存在或属于其他候选人返回 `404`。删除前请在界面确认，此操作不可撤销。
+
+## 候选人附件接口
+
+简历保存在本地 `data/candidates/{candidate_id}/resumes/`，沟通截图保存在 `data/candidates/{candidate_id}/screenshots/`。数据库仅保存文件元数据和相对路径。`data/` 已加入 `.gitignore`，不会随代码提交到 GitHub；本地备份会包含这两类附件。
 
 ### 上传简历
 
@@ -299,13 +338,22 @@ Content-Type: multipart/form-data
 
 请求字段为 `file`，支持 PDF、DOCX、TXT，单个文件最大 20 MB。成功返回 `201` 和附件信息。空文件、扩展名或内容无效返回 `422`；超出大小限制返回 `413`。上传时计算 SHA-256；若与未删除候选人的已有简历内容完全相同，首次返回 `409`，不会保存这次上传。响应的 `detail` 包含 `message` 和最多 10 条 `matches`（附件 ID、候选人 ID、姓名和原文件名）。核对后仍需保存副本，可用同一文件重新上传，并在表单中附加 `allow_duplicate=true`；成功返回 `201`。仅文件内容相同才提醒，文件名相同不算重复；同一候选人确认后仍可保存多份简历。
 
+### 上传沟通截图
+
+```http
+POST /api/v1/candidates/{candidate_id}/attachments/screenshots
+Content-Type: multipart/form-data
+```
+
+请求字段为 `file`，仅支持 PNG、JPG/JPEG，单张最大 10 MB。成功返回 `201`，附件的 `type` 为 `screenshot`。空文件、扩展名或内容无效返回 `422`，超出大小限制返回 `413`；SVG 不支持上传。
+
 ### 获取附件列表
 
 ```http
 GET /api/v1/candidates/{candidate_id}/attachments
 ```
 
-成功返回 `200`，按上传顺序倒序列出附件。
+成功返回 `200`，按上传顺序倒序列出附件；可根据 `type` 区分 `resume` 与 `screenshot`。
 
 ### 下载附件
 
@@ -314,6 +362,14 @@ GET /api/v1/attachments/{attachment_id}/download
 ```
 
 成功返回文件下载；附件或本地文件不存在时返回 `404`。
+
+### 预览沟通截图
+
+```http
+GET /api/v1/attachments/{attachment_id}/view
+```
+
+仅截图可在浏览器内预览，成功返回 `200` 和 PNG/JPEG 文件；简历附件返回 `422`，截图或本地文件不存在返回 `404`。
 
 ### 提取简历文字
 
@@ -353,7 +409,7 @@ POST /api/v1/ai/test
 
 ## 本地数据备份
 
-备份 ZIP 包含 SQLite 一致性快照 `data/liehead.db`、数据库中登记的候选人简历文件及 `manifest.json`。备份保存在本机 `data/backups/`，该目录已加入 `.gitignore`。备份可能含个人信息，下载后请妥善保存。当前不提供恢复或删除接口。
+备份 ZIP 包含 SQLite 一致性快照 `data/liehead.db`、数据库中登记的候选人附件文件（简历和沟通截图）及 `manifest.json`。备份保存在本机 `data/backups/`，该目录已加入 `.gitignore`。备份可能含个人信息，下载后请妥善保存。当前不提供恢复或删除接口。
 
 ### 查看备份列表
 

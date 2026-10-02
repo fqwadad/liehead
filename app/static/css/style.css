@@ -443,6 +443,13 @@ body {
 .resume-text-heading h3 { margin: 0 0 8px; }
 .resume-text-heading .form-hint { margin: 0 0 12px; }
 .resume-text-content { max-height: 480px; overflow: auto; margin: 0; padding: 14px; border: 1px solid #e5e7eb; border-radius: 7px; background: white; color: #1f2937; font-family: inherit; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.screenshot-heading { margin: 30px 0 16px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
+.screenshot-preview-image { display: block; max-width: 100%; max-height: 560px; margin-top: 12px; object-fit: contain; }
+.communication-list { margin-top: 24px; }
+.communication-item-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.communication-item-header > div { display: flex; align-items: center; gap: 12px; }
+.communication-item-header time { color: #6b7280; font-size: 13px; }
+.communication-item p { white-space: pre-wrap; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 
 @media (max-width: 720px) {

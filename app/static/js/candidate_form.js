@@ -6,6 +6,10 @@ const stageForm = document.getElementById("stage-form");
 const stageSubmitButton = document.getElementById("stage-submit-button");
 const resumeForm = document.getElementById("resume-form");
 const resumeSubmitButton = document.getElementById("resume-submit-button");
+const screenshotForm = document.getElementById("screenshot-form");
+const screenshotSubmitButton = document.getElementById("screenshot-submit-button");
+const communicationForm = document.getElementById("communication-form");
+const communicationSubmitButton = document.getElementById("communication-submit-button");
 const resumeDuplicateWarning = document.getElementById("resume-duplicate-warning");
 let confirmedDuplicateResume = null;
 const duplicateWarning = document.getElementById("duplicate-warning");
@@ -18,6 +22,15 @@ const stageNames = {
     offer: "Offer", onboarded: "已入职", paused: "暂缓",
     rejected: "淘汰", candidate_withdrawn: "候选人放弃"
 };
+const communicationTypeNames = {
+    boss: "BOSS 直聘", wechat: "微信", phone: "电话", other: "其他"
+};
+
+function localDateTimeValue(date = new Date()) {
+    const pad = value => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+        + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function showMessage(text, type) {
     message.textContent = text;
@@ -130,8 +143,61 @@ async function loadFollowupHistory() {
     }
 }
 
+function showCommunicationMessage(text, type) {
+    const element = document.getElementById("communication-message");
+    element.textContent = text;
+    element.className = `form-message ${type}`;
+    element.hidden = false;
+}
+
+async function loadCommunications() {
+    const list = document.getElementById("communication-list");
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/communications`);
+        if (!response.ok) throw new Error("沟通记录加载失败。");
+        const communications = await response.json();
+        if (!communications.length) {
+            list.textContent = "暂无沟通记录";
+            return;
+        }
+        list.replaceChildren();
+        for (const communication of communications) {
+            const item = document.createElement("div");
+            item.className = "stage-history-item communication-item";
+            const header = document.createElement("div");
+            header.className = "communication-item-header";
+            const details = document.createElement("div");
+            const channel = document.createElement("strong");
+            channel.textContent = communicationTypeNames[communication.communication_type]
+                || communication.communication_type;
+            const occurredAt = document.createElement("time");
+            occurredAt.textContent = communication.occurred_at.replace("T", " ").slice(0, 16);
+            details.append(channel, occurredAt);
+            const deleteButton = document.createElement("button");
+            deleteButton.className = "danger-button";
+            deleteButton.type = "button";
+            deleteButton.dataset.communicationId = communication.id;
+            deleteButton.textContent = "删除";
+            header.append(details, deleteButton);
+            const content = document.createElement("p");
+            content.textContent = communication.content;
+            item.append(header, content);
+            list.appendChild(item);
+        }
+    } catch (error) {
+        list.textContent = error.message;
+    }
+}
+
 function showResumeMessage(text, type) {
     const element = document.getElementById("resume-message");
+    element.textContent = text;
+    element.className = `form-message ${type}`;
+    element.hidden = false;
+}
+
+function showScreenshotMessage(text, type) {
+    const element = document.getElementById("screenshot-message");
     element.textContent = text;
     element.className = `form-message ${type}`;
     element.hidden = false;
@@ -161,17 +227,21 @@ function showResumeDuplicateWarning(matches) {
 
 async function loadAttachments() {
     const list = document.getElementById("attachment-list");
+    const screenshotList = document.getElementById("screenshot-list");
     document.getElementById("resume-text-panel").hidden = true;
+    document.getElementById("screenshot-preview-panel").hidden = true;
+    document.getElementById("screenshot-preview-image").removeAttribute("src");
     try {
         const response = await fetch(`/api/v1/candidates/${candidateId}/attachments`);
-        if (!response.ok) throw new Error("简历列表加载失败。");
+        if (!response.ok) throw new Error("附件列表加载失败。");
         const attachments = await response.json();
-        if (!attachments.length) {
-            list.textContent = "尚未上传简历";
-            return;
-        }
         list.replaceChildren();
-        for (const attachment of attachments) {
+        screenshotList.replaceChildren();
+        const resumes = attachments.filter(attachment => attachment.type === "resume");
+        const screenshots = attachments.filter(attachment => attachment.type === "screenshot");
+        if (!resumes.length) list.textContent = "尚未上传简历";
+        if (!screenshots.length) screenshotList.textContent = "尚未上传截图";
+        for (const attachment of resumes) {
             const item = document.createElement("div");
             item.className = "attachment-item";
             item.innerHTML = `
@@ -187,8 +257,25 @@ async function loadAttachments() {
             `;
             list.appendChild(item);
         }
+        for (const attachment of screenshots) {
+            const item = document.createElement("div");
+            item.className = "attachment-item";
+            item.innerHTML = `
+                <div>
+                    <strong>${escapeHtml(attachment.original_name)}</strong>
+                    <small>${escapeHtml(attachment.created_at.replace("T", " ").slice(0, 16))}</small>
+                </div>
+                <div class="attachment-actions">
+                    <button class="secondary-button" type="button" data-view-id="${attachment.id}">预览</button>
+                    <a class="secondary-button" href="/api/v1/attachments/${attachment.id}/download">下载</a>
+                    <button class="danger-button" type="button" data-screenshot-id="${attachment.id}">删除</button>
+                </div>
+            `;
+            screenshotList.appendChild(item);
+        }
     } catch (error) {
         list.textContent = error.message;
+        screenshotList.textContent = error.message;
     }
 }
 
@@ -197,6 +284,8 @@ async function loadInitialData() {
         submitButton.disabled = true;
         stageSubmitButton.disabled = true;
         resumeSubmitButton.disabled = true;
+        screenshotSubmitButton.disabled = true;
+        communicationSubmitButton.disabled = true;
     }
     try {
         const jobsResponse = await fetch("/api/v1/jobs");
@@ -240,14 +329,19 @@ async function loadInitialData() {
         submitButton.disabled = false;
         stageSubmitButton.disabled = false;
         resumeSubmitButton.disabled = false;
+        screenshotSubmitButton.disabled = false;
+        communicationSubmitButton.disabled = false;
         await loadStageHistory();
         await loadFollowupHistory();
+        await loadCommunications();
         await loadAttachments();
     } catch (error) {
         showMessage(error.message, "error");
         submitButton.disabled = true;
         if (stageSubmitButton) stageSubmitButton.disabled = true;
         if (resumeSubmitButton) resumeSubmitButton.disabled = true;
+        if (screenshotSubmitButton) screenshotSubmitButton.disabled = true;
+        if (communicationSubmitButton) communicationSubmitButton.disabled = true;
     }
 }
 
@@ -380,6 +474,40 @@ document.getElementById("resume-file")?.addEventListener("change", () => {
     resumeSubmitButton.textContent = "上传简历";
 });
 
+screenshotForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    document.getElementById("screenshot-message").hidden = true;
+    const file = document.getElementById("screenshot-file").files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+        showScreenshotMessage("截图不能超过 10 MB。", "error");
+        return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    screenshotSubmitButton.disabled = true;
+    screenshotSubmitButton.textContent = "上传中……";
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/attachments/screenshots`, {
+            method: "POST", body
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            const detail = typeof error.detail === "string"
+                ? error.detail : error.detail?.[0]?.msg || "上传失败，请稍后重试。";
+            throw new Error(detail);
+        }
+        screenshotForm.reset();
+        showScreenshotMessage("截图已上传。", "success");
+        await loadAttachments();
+    } catch (error) {
+        showScreenshotMessage(error.message, "error");
+    } finally {
+        screenshotSubmitButton.disabled = false;
+        screenshotSubmitButton.textContent = "上传截图";
+    }
+});
+
 document.getElementById("attachment-list")?.addEventListener("click", async event => {
     const previewButton = event.target.closest("[data-preview-id]");
     if (previewButton) {
@@ -421,6 +549,101 @@ document.getElementById("attachment-list")?.addEventListener("click", async even
 
 document.getElementById("resume-text-close")?.addEventListener("click", () => {
     document.getElementById("resume-text-panel").hidden = true;
+});
+
+document.getElementById("screenshot-list")?.addEventListener("click", async event => {
+    const viewButton = event.target.closest("[data-view-id]");
+    if (viewButton) {
+        const panel = document.getElementById("screenshot-preview-panel");
+        const image = document.getElementById("screenshot-preview-image");
+        const name = viewButton.closest(".attachment-item").querySelector("strong").textContent;
+        document.getElementById("screenshot-preview-title").textContent = name;
+        image.alt = name;
+        image.src = `/api/v1/attachments/${viewButton.dataset.viewId}/view`;
+        panel.hidden = false;
+        return;
+    }
+    const button = event.target.closest("[data-screenshot-id]");
+    if (!button || !window.confirm("确定删除这张截图吗？文件将从本地移除。")) return;
+    button.disabled = true;
+    try {
+        const response = await fetch(`/api/v1/attachments/${button.dataset.screenshotId}`, {
+            method: "DELETE"
+        });
+        if (!response.ok) throw new Error("删除失败，请稍后重试。");
+        showScreenshotMessage("截图已删除。", "success");
+        await loadAttachments();
+    } catch (error) {
+        showScreenshotMessage(error.message, "error");
+        button.disabled = false;
+    }
+});
+
+document.getElementById("screenshot-preview-close")?.addEventListener("click", () => {
+    document.getElementById("screenshot-preview-panel").hidden = true;
+    document.getElementById("screenshot-preview-image").removeAttribute("src");
+});
+
+document.getElementById("screenshot-preview-image")?.addEventListener("error", () => {
+    document.getElementById("screenshot-preview-panel").hidden = true;
+    showScreenshotMessage("截图预览失败，文件可能已被移除。", "error");
+});
+
+if (communicationForm) {
+    document.getElementById("communication-occurred-at").value = localDateTimeValue();
+}
+
+communicationForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = {
+        communication_type: getValue("communication-type"),
+        occurred_at: getValue("communication-occurred-at"),
+        content: getValue("communication-content")
+    };
+    if (!data.content) {
+        showCommunicationMessage("请填写沟通内容。", "error");
+        return;
+    }
+    communicationSubmitButton.disabled = true;
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/communications`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(data)
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            const detail = typeof error.detail === "string"
+                ? error.detail : error.detail?.[0]?.msg || "保存失败，请检查填写内容。";
+            throw new Error(detail);
+        }
+        communicationForm.reset();
+        document.getElementById("communication-occurred-at").value = localDateTimeValue();
+        showCommunicationMessage("沟通记录已保存。", "success");
+        await loadCommunications();
+    } catch (error) {
+        showCommunicationMessage(error.message, "error");
+    } finally {
+        communicationSubmitButton.disabled = false;
+    }
+});
+
+document.getElementById("communication-list")?.addEventListener("click", async event => {
+    const button = event.target.closest("[data-communication-id]");
+    if (!button || !window.confirm("确定删除这条沟通记录吗？删除后无法恢复。")) return;
+    button.disabled = true;
+    try {
+        const response = await fetch(
+            `/api/v1/candidates/${candidateId}/communications/${button.dataset.communicationId}`,
+            {method: "DELETE"}
+        );
+        if (!response.ok) throw new Error("删除失败，请稍后重试。");
+        showCommunicationMessage("沟通记录已删除。", "success");
+        await loadCommunications();
+    } catch (error) {
+        showCommunicationMessage(error.message, "error");
+        button.disabled = false;
+    }
 });
 
 stageForm?.addEventListener("submit", async event => {

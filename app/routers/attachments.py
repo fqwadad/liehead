@@ -1,4 +1,5 @@
 import hashlib
+import struct
 import zipfile
 from pathlib import Path
 from uuid import uuid4
@@ -21,11 +22,17 @@ candidate_router = APIRouter(
 attachment_router = APIRouter(prefix="/api/v1/attachments", tags=["候选人附件"])
 
 MAX_RESUME_BYTES = 20 * 1024 * 1024
+MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
+RESUME_SUFFIXES = {".pdf", ".docx", ".txt"}
+SCREENSHOT_SUFFIXES = {".png", ".jpg", ".jpeg"}
 MEDIA_TYPES = {
     ".pdf": "application/pdf",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".txt": "text/plain",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
 }
 
 
@@ -63,6 +70,25 @@ def validate_resume_file(path: Path, suffix: str) -> None:
             raise HTTPException(status_code=422, detail="文件内容不是有效的 DOCX") from None
 
 
+def validate_screenshot_file(path: Path, suffix: str) -> None:
+    with path.open("rb") as source:
+        header = source.read(24)
+        source.seek(-min(path.stat().st_size, 12), 2)
+        tail = source.read()
+    if suffix == ".png":
+        valid = (
+            len(header) == 24
+            and header[:8] == b"\x89PNG\r\n\x1a\n"
+            and header[8:16] == b"\x00\x00\x00\rIHDR"
+            and all(0 < size <= 10000 for size in struct.unpack(">II", header[16:24]))
+            and tail == b"\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+    else:
+        valid = len(header) >= 4 and header[:3] == b"\xff\xd8\xff" and tail[-2:] == b"\xff\xd9"
+    if not valid:
+        raise HTTPException(status_code=422, detail="文件内容不是有效的 PNG 或 JPG 图片")
+
+
 @candidate_router.post(
     "", response_model=AttachmentRead, status_code=201,
     summary="上传候选人简历",
@@ -90,7 +116,7 @@ def upload_resume(
     ):
         raise HTTPException(status_code=422, detail="文件名无效")
     suffix = Path(original_name).suffix.lower()
-    if suffix not in MEDIA_TYPES or not Path(original_name).stem:
+    if suffix not in RESUME_SUFFIXES or not Path(original_name).stem:
         raise HTTPException(status_code=422, detail="仅支持 PDF、DOCX、TXT 简历")
 
     relative_path = Path("candidates") / str(candidate_id) / "resumes" / f"{uuid4().hex}{suffix}"
@@ -159,6 +185,72 @@ def upload_resume(
         file.file.close()
 
 
+@candidate_router.post(
+    "/screenshots", response_model=AttachmentRead, status_code=201,
+    summary="上传候选人沟通截图",
+    description="仅支持 PNG、JPG，单个文件最大 10 MB；文件保存在本地数据目录。",
+    responses={
+        404: {"description": "候选人不存在"},
+        413: {"description": "截图超过 10 MB"},
+        422: {"description": "文件类型或内容无效"},
+    },
+)
+def upload_screenshot(
+    candidate_id: int,
+    file: UploadFile = File(description="PNG 或 JPG 沟通截图"),
+    db: Session = Depends(get_db),
+):
+    existing_candidate(db, candidate_id)
+    original_name = (file.filename or "").replace("\\", "/").split("/")[-1].strip()
+    if (
+        not original_name
+        or len(original_name) > 255
+        or any(ord(char) < 32 for char in original_name)
+    ):
+        raise HTTPException(status_code=422, detail="文件名无效")
+    suffix = Path(original_name).suffix.lower()
+    if suffix not in SCREENSHOT_SUFFIXES or not Path(original_name).stem:
+        raise HTTPException(status_code=422, detail="仅支持 PNG、JPG 截图")
+
+    relative_path = Path("candidates") / str(candidate_id) / "screenshots" / f"{uuid4().hex}{suffix}"
+    target = stored_file_path(relative_path.as_posix())
+    part = target.with_name(target.name + ".part")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        with part.open("xb") as output:
+            while chunk := file.file.read(CHUNK_BYTES):
+                size += len(chunk)
+                if size > MAX_SCREENSHOT_BYTES:
+                    raise HTTPException(status_code=413, detail="截图文件不能超过 10 MB")
+                digest.update(chunk)
+                output.write(chunk)
+        if size == 0:
+            raise HTTPException(status_code=422, detail="不能上传空文件")
+        validate_screenshot_file(part, suffix)
+        part.replace(target)
+        attachment = Attachment(
+            candidate_id=candidate_id,
+            type="screenshot",
+            original_name=original_name,
+            stored_path=relative_path.as_posix(),
+            file_hash=digest.hexdigest(),
+        )
+        db.add(attachment)
+        db.flush()
+        db.refresh(attachment)
+        db.commit()
+        return attachment
+    except Exception:
+        db.rollback()
+        part.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        raise
+    finally:
+        file.file.close()
+
+
 @candidate_router.get(
     "", response_model=list[AttachmentRead], summary="获取候选人附件列表",
     responses={404: {"description": "候选人不存在"}},
@@ -187,6 +279,26 @@ def download_attachment(attachment_id: int, db: Session = Depends(get_db)):
         media_type=MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream"),
         filename=attachment.original_name,
         content_disposition_type="attachment",
+    )
+
+
+@attachment_router.get(
+    "/{attachment_id}/view", summary="在浏览器预览候选人截图",
+    responses={404: {"description": "截图或本地文件不存在"}, 422: {"description": "附件不是截图"}},
+)
+def view_screenshot(attachment_id: int, db: Session = Depends(get_db)):
+    attachment = existing_attachment(db, attachment_id)
+    if attachment.type != "screenshot":
+        raise HTTPException(status_code=422, detail="仅支持预览截图")
+    path = stored_file_path(attachment.stored_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="本地截图文件不存在")
+    return FileResponse(
+        path,
+        media_type=MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream"),
+        filename=attachment.original_name,
+        content_disposition_type="inline",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
     )
 
 

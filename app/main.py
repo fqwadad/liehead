@@ -5,11 +5,12 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from app.database import Base, engine
-from app.models import Attachment, Candidate, FollowupHistory, Job, StageHistory
+from app.models import Attachment, Candidate, Communication, FollowupHistory, Job, StageHistory
 from app.routers.attachments import attachment_router, candidate_router
 from app.routers.ai import router as ai_router
 from app.routers.backups import router as backups_router
 from app.routers.candidates import router as candidates_router
+from app.routers.communications import router as communications_router
 from app.routers.followups import candidate_followup_router, dashboard_router, followup_router
 from app.routers.jobs import router as jobs_router
 # 计算项目根目录：当前文件所在目录的绝对路径
@@ -22,6 +23,7 @@ app = FastAPI(
 app.include_router(jobs_router)
 app.include_router(candidates_router)
 app.include_router(candidate_router)
+app.include_router(communications_router)
 app.include_router(attachment_router)
 app.include_router(ai_router)
 app.include_router(backups_router)

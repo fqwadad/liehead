@@ -71,7 +71,7 @@
 
 {% if candidate_id %}
 <section class="panel stage-panel">
-    <h2>简历与附件</h2>
+    <h2>简历与截图</h2>
     <form id="resume-form" class="form resume-form">
         <div class="form-group">
             <label for="resume-file">上传简历</label>
@@ -92,6 +92,25 @@
             <button id="resume-text-close" class="secondary-button" type="button">关闭预览</button>
         </div>
         <pre id="resume-text-content" class="resume-text-content"></pre>
+    </section>
+
+    <h3 class="screenshot-heading">沟通截图</h3>
+    <form id="screenshot-form" class="form resume-form">
+        <div class="form-group">
+            <label for="screenshot-file">上传截图</label>
+            <input id="screenshot-file" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" required>
+            <span class="form-hint">支持 PNG、JPG，单张不超过 10 MB；仅保存在本机。</span>
+        </div>
+        <button id="screenshot-submit-button" class="primary-button" type="submit">上传截图</button>
+        <div id="screenshot-message" class="form-message" role="status" hidden></div>
+    </form>
+    <div id="screenshot-list" class="attachment-list">正在加载截图……</div>
+    <section id="screenshot-preview-panel" class="resume-text-panel" hidden>
+        <div class="resume-text-heading">
+            <h3 id="screenshot-preview-title">截图预览</h3>
+            <button id="screenshot-preview-close" class="secondary-button" type="button">关闭预览</button>
+        </div>
+        <img id="screenshot-preview-image" class="screenshot-preview-image" alt="沟通截图">
     </section>
 </section>
 
@@ -132,6 +151,35 @@
 </section>
 
 <section class="panel stage-panel">
+    <h2>沟通记录</h2>
+    <form id="communication-form" class="form">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="communication-type">沟通渠道 *</label>
+                <select id="communication-type" required>
+                    <option value="boss">BOSS 直聘</option>
+                    <option value="wechat">微信</option>
+                    <option value="phone">电话</option>
+                    <option value="other">其他</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="communication-occurred-at">沟通时间 *</label>
+                <input id="communication-occurred-at" type="datetime-local" required>
+            </div>
+        </div>
+        <div class="form-group">
+            <label for="communication-content">沟通内容 *</label>
+            <textarea id="communication-content" rows="4" maxlength="5000" required placeholder="记录沟通要点、候选人意向或甲方反馈"></textarea>
+            <span class="form-hint">仅保存在本机；请避免记录不必要的敏感信息。</span>
+        </div>
+        <div id="communication-message" class="form-message" role="status" hidden></div>
+        <div class="form-actions"><button id="communication-submit-button" class="primary-button" type="submit">保存沟通记录</button></div>
+    </form>
+    <div id="communication-list" class="stage-history-list communication-list">正在加载沟通记录……</div>
+</section>
+
+<section class="panel stage-panel">
     <h2>已完成跟进</h2>
     <div id="followup-history-list" class="stage-history-list">正在加载跟进记录……</div>
 </section>
@@ -139,5 +187,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=8"></script>
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=10"></script>
 {% endblock %}

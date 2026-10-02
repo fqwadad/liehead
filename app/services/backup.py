@@ -96,7 +96,7 @@ def create_backup(data_dir: Path = DATA_DIR, backup_dir: Path = BACKUP_DIR) -> B
                         raise BackupError("数据库中存在无效的附件路径，备份已停止")
                     path = (data_dir / relative).resolve()
                     if not path.is_relative_to(data_dir.resolve()) or not path.is_file():
-                        raise BackupError("有简历文件丢失或超出数据目录，备份已停止")
+                        raise BackupError("有附件文件丢失或超出数据目录，备份已停止")
                     archive.write(path, (Path("data") / relative).as_posix())
                     attachment_count += 1
                 archive.writestr("manifest.json", json.dumps({

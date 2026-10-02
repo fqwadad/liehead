@@ -31,6 +31,15 @@ class BackupTests(unittest.TestCase):
     def test_backup_contains_database_snapshot_and_resume(self):
         with tempfile.TemporaryDirectory() as folder:
             data_dir, _ = self._sample_data(folder)
+            screenshot = data_dir / "candidates" / "1" / "screenshots" / "chat.png"
+            screenshot.parent.mkdir(parents=True)
+            screenshot.write_bytes(b"test screenshot")
+            with closing(sqlite3.connect(data_dir / "liehead.db")) as connection:
+                with connection:
+                    connection.execute(
+                        "INSERT INTO attachments (stored_path) VALUES (?)",
+                        ("candidates/1/screenshots/chat.png",),
+                    )
             backup_dir = data_dir / "backups"
             info = create_backup(data_dir, backup_dir)
             self.assertEqual([item.filename for item in list_backups(backup_dir)], [info.filename])
@@ -38,7 +47,8 @@ class BackupTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path) as archive:
                 self.assertIsNone(archive.testzip())
                 self.assertEqual(archive.read("data/candidates/1/resumes/resume.txt"), "候选人简历".encode())
-                self.assertEqual(json.loads(archive.read("manifest.json"))["attachment_count"], 1)
+                self.assertEqual(archive.read("data/candidates/1/screenshots/chat.png"), b"test screenshot")
+                self.assertEqual(json.loads(archive.read("manifest.json"))["attachment_count"], 2)
                 extracted_db = Path(folder) / "restored-for-test.db"
                 extracted_db.write_bytes(archive.read("data/liehead.db"))
             with closing(sqlite3.connect(extracted_db)) as connection:
@@ -49,7 +59,7 @@ class BackupTests(unittest.TestCase):
             data_dir, resume = self._sample_data(folder)
             resume.unlink()
             backup_dir = data_dir / "backups"
-            with self.assertRaisesRegex(BackupError, "简历文件丢失"):
+            with self.assertRaisesRegex(BackupError, "附件文件丢失"):
                 create_backup(data_dir, backup_dir)
             self.assertEqual(list_backups(backup_dir), [])
 
