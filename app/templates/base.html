@@ -10,9 +10,17 @@
 
     <title>LieHead - {{ page_title }}</title>
 
+    <script>
+        try {
+            document.documentElement.dataset.theme = localStorage.getItem("liehead-theme") === "dark" ? "dark" : "light";
+        } catch (_) {
+            document.documentElement.dataset.theme = "light";
+        }
+    </script>
+
     <link
         rel="stylesheet"
-        href="{{ url_for('static', path='/css/style.css') }}?v=21"
+        href="{{ url_for('static', path='/css/style.css') }}?v=25"
     >
 
     {% block extra_css %}
@@ -21,91 +29,110 @@
 
 <body>
 
+    <svg class="icon-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+        <symbol id="icon-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 5"/></symbol>
+        <symbol id="icon-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18m-11 0v2h4v-2"/></symbol>
+        <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+        <symbol id="icon-spark" viewBox="0 0 24 24"><path d="m12 2 1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9L12 2Zm7 13 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></symbol>
+        <symbol id="icon-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm8 0v5h4M8 13h8M8 17h6"/></symbol>
+        <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+        <symbol id="icon-tool" viewBox="0 0 24 24"><path d="M14 5a6 6 0 0 0-8 8l-3 3a3 3 0 0 0 4 4l4-4a6 6 0 0 0 8-8l-4 4-3-3 4-4Z"/></symbol>
+        <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M9 4v6m6 4v6"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+    </svg>
+
     <div class="app">
 
         <!-- 左侧导航栏 -->
-        <aside class="sidebar">
+        <aside class="sidebar" id="app-sidebar">
 
-            <div class="logo">
-                LieHead
-            </div>
+            <a class="logo" href="/" aria-label="LieHead 首页">
+                <span class="logo-mark">L<span>H</span></span>
+                <span class="logo-copy"><strong>LieHead</strong><small>RECRUITMENT OS</small></span>
+            </a>
+            <button class="sidebar-close" id="sidebar-close" type="button" aria-label="关闭导航菜单">×</button>
 
             <nav class="nav">
+                <span class="nav-label">工作空间</span>
 
                 <a
                     class="nav-item {% if active_page == 'dashboard' %}active{% endif %}"
                     href="/"
+                    {% if active_page == 'dashboard' %}aria-current="page"{% endif %}
                 >
-                    首页
+                    <svg class="nav-icon"><use href="#icon-grid"/></svg><span>总览</span>
                 </a>
 
                 <a
                     class="nav-item {% if active_page == 'candidates' %}active{% endif %}"
                     href="/candidates"
+                    {% if active_page == 'candidates' %}aria-current="page"{% endif %}
                 >
-                    候选人
+                    <svg class="nav-icon"><use href="#icon-users"/></svg><span>候选人</span>
                 </a>
 
                 <a
                     class="nav-item {% if active_page == 'jobs' %}active{% endif %}"
                     href="/jobs"
+                    {% if active_page == 'jobs' %}aria-current="page"{% endif %}
                 >
-                    岗位
-                </a>
-
-                <a class="nav-item" href="#">
-                    AI 助手
-                </a>
-
-                <a class="nav-item" href="#">
-                    推荐
-                </a>
-
-                <a class="nav-item" href="#">
-                    模板中心
+                    <svg class="nav-icon"><use href="#icon-briefcase"/></svg><span>岗位</span>
                 </a>
 
                 <a class="nav-item {% if active_page == 'followups' %}active{% endif %}" href="/followups">
-                    跟进
+                    <svg class="nav-icon"><use href="#icon-clock"/></svg><span>跟进</span>
                 </a>
 
-                <a class="nav-item" href="#">
-                    文件整理
-                </a>
-
-                <a class="nav-item" href="#">
-                    办公工具
-                </a>
+                <span class="nav-label nav-label-secondary">规划中的功能</span>
+                <span class="nav-item nav-item-disabled" title="尚未开放"><svg class="nav-icon"><use href="#icon-spark"/></svg><span>AI 助手</span></span>
+                <span class="nav-item nav-item-disabled" title="尚未开放"><svg class="nav-icon"><use href="#icon-layers"/></svg><span>推荐</span></span>
+                <span class="nav-item nav-item-disabled" title="尚未开放"><svg class="nav-icon"><use href="#icon-file"/></svg><span>模板中心</span></span>
+                <span class="nav-item nav-item-disabled" title="尚未开放"><svg class="nav-icon"><use href="#icon-file"/></svg><span>文件整理</span></span>
+                <span class="nav-item nav-item-disabled" title="尚未开放"><svg class="nav-icon"><use href="#icon-tool"/></svg><span>办公工具</span></span>
 
             </nav>
 
             <div class="sidebar-bottom">
 
                 <a class="nav-item {% if active_page == 'settings' %}active{% endif %}" href="/settings">
-                    设置
+                    <svg class="nav-icon"><use href="#icon-settings"/></svg><span>设置</span>
                 </a>
 
                 <div class="status">
-                    ● 本地数据
-                    <br>
-                    <span id="ai-sidebar-status">● AI 未配置</span>
+                    <span class="status-title"><i class="status-dot"></i> 本地工作空间</span>
+                    <span>数据保存在当前设备</span>
+                    <span id="ai-sidebar-status">AI 未配置</span>
                 </div>
 
             </div>
 
         </aside>
 
-        <!-- 每个页面不同的主体 -->
-        <main class="main-content">
+        <div class="workspace">
+            <div class="topbar">
+                <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="打开导航菜单" aria-controls="app-sidebar" aria-expanded="false">☰</button>
+                <div class="topbar-location"><span class="topbar-path">LieHead / 工作空间</span><strong>{{ page_title }}</strong></div>
+                <div class="topbar-actions">
+                    <div class="theme-switch" role="group" aria-label="界面颜色模式">
+                        <button type="button" class="theme-choice" data-theme-choice="light" aria-pressed="false">☀ 浅色</button>
+                        <button type="button" class="theme-choice" data-theme-choice="dark" aria-pressed="false">☾ 深色</button>
+                    </div>
+                    <div class="topbar-right"><span class="topbar-pulse"></span> 本地运行中</div>
+                </div>
+            </div>
 
-            {% block content %}
-            {% endblock %}
+            <!-- 每个页面不同的主体 -->
+            <main class="main-content">
 
-        </main>
+                {% block content %}
+                {% endblock %}
+
+            </main>
+        </div>
 
     </div>
 
-    <script src="{{ url_for('static', path='/js/app.js') }}"></script>
+    <script src="{{ url_for('static', path='/js/app.js') }}?v=3"></script>
 
     {% block extra_js %}
     {% endblock %}
