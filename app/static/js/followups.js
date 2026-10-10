@@ -25,6 +25,13 @@ async function loadFollowups(period) {
             link.textContent = followup.candidate_name;
             const sub = document.createElement("small");
             sub.textContent = `${followup.job_title || followup.current_position || "未关联岗位"} · ${followup.next_action || "待跟进"}`;
+            if (followup.description) {
+                const description = document.createElement("small");
+                description.textContent = followup.description;
+                details.append(link, sub, description);
+            } else {
+                details.append(link, sub);
+            }
             const time = document.createElement("time");
             time.textContent = followup.due_at.replace("T", " ").slice(0, 16);
             const actions = document.createElement("div");
@@ -32,10 +39,13 @@ async function loadFollowups(period) {
             const completeButton = document.createElement("button");
             completeButton.className = "secondary-button";
             completeButton.type = "button";
-            completeButton.dataset.completeCandidateId = followup.candidate_id;
+            if (followup.task_id != null) {
+                completeButton.dataset.completeTaskId = followup.task_id;
+            } else {
+                completeButton.dataset.completeCandidateId = followup.candidate_id;
+            }
             completeButton.textContent = "标记完成";
             actions.append(time, completeButton);
-            details.append(link, sub);
             item.append(details, actions);
             followupList.appendChild(item);
         }
@@ -45,7 +55,7 @@ async function loadFollowups(period) {
 }
 
 followupList.addEventListener("click", async event => {
-    const button = event.target.closest("[data-complete-candidate-id]");
+    const button = event.target.closest("[data-complete-candidate-id], [data-complete-task-id]");
     if (!button) return;
     const note = window.prompt("完成这次跟进？可填写完成备注（留空也可以）；取消则不保存。", "");
     if (note === null) return;
@@ -57,7 +67,10 @@ followupList.addEventListener("click", async event => {
     }
     button.disabled = true;
     try {
-        const response = await fetch(`/api/v1/followups/${button.dataset.completeCandidateId}/complete`, {
+        const url = button.dataset.completeTaskId
+            ? `/api/v1/followup-tasks/${button.dataset.completeTaskId}/complete`
+            : `/api/v1/followups/${button.dataset.completeCandidateId}/complete`;
+        const response = await fetch(url, {
             method: "POST",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({note: note.trim() || null})

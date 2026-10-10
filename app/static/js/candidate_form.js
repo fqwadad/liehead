@@ -15,6 +15,8 @@ let editingCommunicationId = null;
 let communicationCache = new Map();
 const tagForm = document.getElementById("tag-form");
 const tagSubmitButton = document.getElementById("tag-submit-button");
+const followupTaskForm = document.getElementById("followup-task-form");
+const followupTaskSubmitButton = document.getElementById("followup-task-submit-button");
 const resumeDuplicateWarning = document.getElementById("resume-duplicate-warning");
 let confirmedDuplicateResume = null;
 const duplicateWarning = document.getElementById("duplicate-warning");
@@ -140,6 +142,69 @@ async function loadFollowupHistory() {
                 const note = document.createElement("p");
                 note.textContent = `备注：${history.note}`;
                 item.appendChild(note);
+            }
+            list.appendChild(item);
+        }
+    } catch (error) {
+        list.textContent = error.message;
+    }
+}
+
+function showFollowupTaskMessage(text, type) {
+    const element = document.getElementById("followup-task-message");
+    element.textContent = text;
+    element.className = `form-message ${type}`;
+    element.hidden = false;
+}
+
+async function loadFollowupTasks() {
+    const list = document.getElementById("followup-task-list");
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/followup-tasks`);
+        if (!response.ok) throw new Error("跟进事项加载失败。");
+        const tasks = await response.json();
+        if (!tasks.length) {
+            list.textContent = "暂无独立跟进事项";
+            return;
+        }
+        list.replaceChildren();
+        for (const task of tasks) {
+            const item = document.createElement("div");
+            item.className = "stage-history-item";
+            const header = document.createElement("div");
+            const title = document.createElement("strong");
+            title.textContent = task.title;
+            const time = document.createElement("time");
+            const statusName = {pending: "待办", completed: "已完成", cancelled: "已取消"}[task.status] || task.status;
+            time.textContent = `${task.due_at.replace("T", " ").slice(0, 16)} · ${statusName}`;
+            header.append(title, time);
+            item.appendChild(header);
+            if (task.description) {
+                const description = document.createElement("p");
+                description.textContent = task.description;
+                item.appendChild(description);
+            }
+            if (task.completion_note) {
+                const note = document.createElement("p");
+                note.textContent = `完成备注：${task.completion_note}`;
+                item.appendChild(note);
+            }
+            if (task.status === "pending") {
+                const actions = document.createElement("div");
+                actions.className = "followup-task-actions";
+                for (const [action, label, className] of [
+                    ["complete", "标记完成", "secondary-button"],
+                    ["cancel", "取消事项", "danger-button"]
+                ]) {
+                    const button = document.createElement("button");
+                    button.type = "button";
+                    button.className = className;
+                    button.dataset.taskAction = action;
+                    button.dataset.taskId = task.id;
+                    button.textContent = label;
+                    actions.appendChild(button);
+                }
+                item.appendChild(actions);
             }
             list.appendChild(item);
         }
@@ -324,6 +389,7 @@ async function loadInitialData() {
         screenshotSubmitButton.disabled = true;
         communicationSubmitButton.disabled = true;
         tagSubmitButton.disabled = true;
+        followupTaskSubmitButton.disabled = true;
     }
     try {
         const jobsResponse = await fetch("/api/v1/jobs");
@@ -370,6 +436,7 @@ async function loadInitialData() {
         screenshotSubmitButton.disabled = false;
         communicationSubmitButton.disabled = false;
         tagSubmitButton.disabled = false;
+        followupTaskSubmitButton.disabled = false;
         try {
             await loadCandidateTags();
         } catch (error) {
@@ -378,6 +445,7 @@ async function loadInitialData() {
         }
         await loadStageHistory();
         await loadFollowupHistory();
+        await loadFollowupTasks();
         await loadCommunications();
         await loadAttachments();
     } catch (error) {
@@ -388,6 +456,7 @@ async function loadInitialData() {
         if (screenshotSubmitButton) screenshotSubmitButton.disabled = true;
         if (communicationSubmitButton) communicationSubmitButton.disabled = true;
         if (tagSubmitButton) tagSubmitButton.disabled = true;
+        if (followupTaskSubmitButton) followupTaskSubmitButton.disabled = true;
     }
 }
 
@@ -740,6 +809,70 @@ document.getElementById("communication-list")?.addEventListener("click", async e
         await loadCommunications();
     } catch (error) {
         showCommunicationMessage(error.message, "error");
+        button.disabled = false;
+    }
+});
+
+followupTaskForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = {
+        title: getValue("followup-task-title"),
+        due_at: getValue("followup-task-due-at"),
+        description: getValue("followup-task-description") || null
+    };
+    followupTaskSubmitButton.disabled = true;
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/followup-tasks`, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(data)
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            const detail = typeof error.detail === "string"
+                ? error.detail : error.detail?.[0]?.msg || "添加跟进事项失败。";
+            throw new Error(detail);
+        }
+        followupTaskForm.reset();
+        showFollowupTaskMessage("跟进事项已添加。", "success");
+        await loadFollowupTasks();
+    } catch (error) {
+        showFollowupTaskMessage(error.message, "error");
+    } finally {
+        followupTaskSubmitButton.disabled = false;
+    }
+});
+
+document.getElementById("followup-task-list")?.addEventListener("click", async event => {
+    const button = event.target.closest("[data-task-action]");
+    if (!button) return;
+    const action = button.dataset.taskAction;
+    let body;
+    if (action === "complete") {
+        const note = window.prompt("完成这项跟进？可填写完成备注；取消则不保存。", "");
+        if (note === null) return;
+        if (note.length > 1000) {
+            showFollowupTaskMessage("完成备注不能超过 1000 字。", "error");
+            return;
+        }
+        body = JSON.stringify({note: note.trim() || null});
+    } else if (action === "cancel") {
+        if (!window.confirm("确定取消这项跟进吗？记录会保留在候选人详情中。")) return;
+    } else return;
+    button.disabled = true;
+    try {
+        const response = await fetch(`/api/v1/followup-tasks/${button.dataset.taskId}/${action}`, {
+            method: "POST",
+            ...(body ? {headers: {"Content-Type": "application/json"}, body} : {})
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(typeof error.detail === "string" ? error.detail : "处理跟进事项失败。");
+        }
+        showFollowupTaskMessage(action === "complete" ? "跟进事项已完成。" : "跟进事项已取消。", "success");
+        await loadFollowupTasks();
+    } catch (error) {
+        showFollowupTaskMessage(error.message, "error");
         button.disabled = false;
     }
 });

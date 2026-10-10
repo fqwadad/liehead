@@ -196,6 +196,21 @@
 </section>
 
 <section class="panel stage-panel">
+    <h2>独立跟进事项</h2>
+    <p class="form-hint">可为同一候选人安排多条待办；上方原有的“下次跟进时间”仍可照常使用。</p>
+    <form id="followup-task-form" class="form">
+        <div class="form-grid">
+            <div class="form-group"><label for="followup-task-title">事项 *</label><input id="followup-task-title" maxlength="200" required placeholder="例如：询问甲方反馈"></div>
+            <div class="form-group"><label for="followup-task-due-at">跟进时间 *</label><input id="followup-task-due-at" type="datetime-local" required></div>
+        </div>
+        <div class="form-group"><label for="followup-task-description">说明</label><textarea id="followup-task-description" rows="3" maxlength="1000"></textarea></div>
+        <div id="followup-task-message" class="form-message" role="status" hidden></div>
+        <div class="form-actions"><button id="followup-task-submit-button" class="primary-button" type="submit">添加跟进事项</button></div>
+    </form>
+    <div id="followup-task-list" class="stage-history-list communication-list">正在加载跟进事项……</div>
+</section>
+
+<section class="panel stage-panel">
     <h2>已完成跟进</h2>
     <div id="followup-history-list" class="stage-history-list">正在加载跟进记录……</div>
 </section>
@@ -203,5 +218,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=12"></script>
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=13"></script>
 {% endblock %}

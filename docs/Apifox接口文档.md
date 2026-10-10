@@ -457,7 +457,7 @@ GET /api/v1/backups/{filename}/download
 
 ## 跟进与首页待办
 
-当前待办使用候选人的 `next_followup_at` 和 `next_action` 字段；完成记录另存于 `followup_histories` 表，不搬迁已有候选人数据。已软删除的候选人不参与统计。时间按运行 LieHead 的电脑本地日期计算；“本周”为今天至本周日。点击候选人可在详情页调整提醒，也可在跟进列表标记完成。
+待办同时读取候选人的原有提醒（`next_followup_at`、`next_action`）和新的独立跟进事项，不搬迁或清空已有数据。原有提醒完成后写入 `followup_histories`；独立事项在自己的记录中更新状态。已软删除的候选人不参与统计。时间按运行 LieHead 的电脑本地日期计算；“本周”为今天至本周日。
 
 ### 跟进列表
 
@@ -465,7 +465,41 @@ GET /api/v1/backups/{filename}/download
 GET /api/v1/followups?period=today
 ```
 
-`period` 可选 `today`、`week`、`overdue`、`all`，默认 `today`；返回候选人、岗位、下一步动作和跟进时间。
+`period` 可选 `today`、`week`、`overdue`、`all`，默认 `today`；返回候选人、岗位、下一步动作和跟进时间。`task_id` 为 `null` 表示原有提醒；不为 `null` 表示独立跟进事项。同一候选人可以出现多条待办。
+
+### 新增与查看独立跟进事项
+
+```http
+POST /api/v1/candidates/{candidate_id}/followup-tasks
+Content-Type: application/json
+
+{"title": "询问甲方反馈", "due_at": "2026-10-12T15:00:00", "description": "确认一面结果"}
+```
+
+`title` 必填，最多 200 字；`due_at` 为不带时区的本地时间；`description` 可选，最多 1000 字。成功返回 `201`，不修改候选人原有提醒。字段无效返回 `422`，候选人不存在或已删除返回 `404`。
+
+```http
+GET /api/v1/candidates/{candidate_id}/followup-tasks
+```
+
+返回该候选人的全部独立事项，含 `pending`、`completed`、`cancelled` 状态，按创建顺序倒序排列。
+
+### 完成或取消独立跟进事项
+
+```http
+POST /api/v1/followup-tasks/{task_id}/complete
+Content-Type: application/json
+
+{"note": "已联系甲方"}
+```
+
+完成备注 `note` 可不传，最多 1000 字。成功返回 `200`，设置 `status=completed`、`completed_at` 和 `completion_note`。
+
+```http
+POST /api/v1/followup-tasks/{task_id}/cancel
+```
+
+取消后保留记录，设置 `status=cancelled`。两种操作都只能处理 `pending` 事项；已处理事项返回 `409`，事项或候选人不存在返回 `404`。
 
 ### 完成当前跟进
 
@@ -492,7 +526,7 @@ GET /api/v1/candidates/{candidate_id}/followups
 GET /api/v1/dashboard/summary
 ```
 
-返回今日待跟进、逾期待办、待推荐、面试中人数。
+返回今日待跟进、逾期待办、待推荐、面试中人数。待办数量为原有提醒与独立事项之和；同一候选人的多条事项分别计数。
 
 ### 各招聘阶段人数
 

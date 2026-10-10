@@ -1,4 +1,4 @@
-"""基于候选人现有跟进时间的轻量待办视图。"""
+"""兼容候选人原有提醒，并支持多条独立跟进事项。"""
 
 from datetime import datetime, time, timedelta
 from typing import Literal
@@ -8,11 +8,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Candidate, FollowupHistory, Job
+from app.models import Candidate, FollowupHistory, FollowupTask, Job
 from app.routers.candidates import STAGE_LABELS, existing_candidate
 from app.schemas.followup import (
     DashboardStageCount, DashboardSummary, FollowupComplete,
-    FollowupHistoryRead, FollowupRead,
+    FollowupHistoryRead, FollowupRead, FollowupTaskCreate, FollowupTaskRead,
 )
 
 
@@ -20,6 +20,10 @@ followup_router = APIRouter(prefix="/api/v1/followups", tags=["跟进"])
 candidate_followup_router = APIRouter(
     prefix="/api/v1/candidates/{candidate_id}/followups", tags=["跟进"]
 )
+candidate_task_router = APIRouter(
+    prefix="/api/v1/candidates/{candidate_id}/followup-tasks", tags=["跟进事项"]
+)
+task_router = APIRouter(prefix="/api/v1/followup-tasks", tags=["跟进事项"])
 dashboard_router = APIRouter(prefix="/api/v1/dashboard", tags=["首页"])
 FollowupPeriod = Literal["today", "week", "overdue", "all"]
 
@@ -29,29 +33,38 @@ def _day_bounds() -> tuple[datetime, datetime, datetime]:
     return start, start + timedelta(days=1), start + timedelta(days=7 - start.weekday())
 
 
-def _followup_rows(db: Session, period: FollowupPeriod, limit: int | None = None):
+def _followup_rows(db: Session, period: FollowupPeriod | Literal["due"], limit: int | None = None):
     today, tomorrow, next_week = _day_bounds()
-    statement = (
+    legacy = (
         select(Candidate, Job.title)
         .outerjoin(Job, Candidate.job_id == Job.id)
         .where(Candidate.deleted_at.is_(None), Candidate.next_followup_at.is_not(None))
     )
+    tasks = (
+        select(FollowupTask, Candidate, Job.title)
+        .join(Candidate, FollowupTask.candidate_id == Candidate.id)
+        .outerjoin(Job, Candidate.job_id == Job.id)
+        .where(Candidate.deleted_at.is_(None), FollowupTask.status == "pending")
+    )
     if period == "today":
-        statement = statement.where(
+        legacy = legacy.where(
             Candidate.next_followup_at >= today,
             Candidate.next_followup_at < tomorrow,
         )
+        tasks = tasks.where(FollowupTask.due_at >= today, FollowupTask.due_at < tomorrow)
     elif period == "week":
-        statement = statement.where(
+        legacy = legacy.where(
             Candidate.next_followup_at >= today,
             Candidate.next_followup_at < next_week,
         )
+        tasks = tasks.where(FollowupTask.due_at >= today, FollowupTask.due_at < next_week)
     elif period == "overdue":
-        statement = statement.where(Candidate.next_followup_at < today)
-    statement = statement.order_by(Candidate.next_followup_at.asc(), Candidate.id.asc())
-    if limit is not None:
-        statement = statement.limit(limit)
-    return [FollowupRead(
+        legacy = legacy.where(Candidate.next_followup_at < today)
+        tasks = tasks.where(FollowupTask.due_at < today)
+    elif period == "due":
+        legacy = legacy.where(Candidate.next_followup_at < tomorrow)
+        tasks = tasks.where(FollowupTask.due_at < tomorrow)
+    items = [FollowupRead(
         candidate_id=candidate.id,
         candidate_name=candidate.name,
         current_position=candidate.current_position,
@@ -60,7 +73,21 @@ def _followup_rows(db: Session, period: FollowupPeriod, limit: int | None = None
         current_stage=candidate.current_stage,
         next_action=candidate.next_action,
         due_at=candidate.next_followup_at,
-    ) for candidate, job_title in db.execute(statement)]
+    ) for candidate, job_title in db.execute(legacy)]
+    items.extend(FollowupRead(
+        task_id=task.id,
+        candidate_id=candidate.id,
+        candidate_name=candidate.name,
+        current_position=candidate.current_position,
+        current_company=candidate.current_company,
+        job_title=job_title,
+        current_stage=candidate.current_stage,
+        next_action=task.title,
+        due_at=task.due_at,
+        description=task.description,
+    ) for task, candidate, job_title in db.execute(tasks))
+    items.sort(key=lambda item: (item.due_at, item.candidate_id, item.task_id or 0))
+    return items[:limit] if limit is not None else items
 
 
 @followup_router.get("", response_model=list[FollowupRead], summary="获取待跟进候选人")
@@ -109,6 +136,71 @@ def list_completed_followups(candidate_id: int, db: Session = Depends(get_db)):
     ).all()
 
 
+@candidate_task_router.get(
+    "", response_model=list[FollowupTaskRead], summary="获取候选人独立跟进事项",
+)
+def list_candidate_tasks(candidate_id: int, db: Session = Depends(get_db)):
+    existing_candidate(db, candidate_id)
+    return db.scalars(
+        select(FollowupTask)
+        .where(FollowupTask.candidate_id == candidate_id)
+        .order_by(FollowupTask.id.desc())
+    ).all()
+
+
+@candidate_task_router.post(
+    "", response_model=FollowupTaskRead, status_code=201, summary="新增独立跟进事项",
+)
+def create_candidate_task(
+    candidate_id: int, data: FollowupTaskCreate, db: Session = Depends(get_db),
+):
+    existing_candidate(db, candidate_id)
+    task = FollowupTask(candidate_id=candidate_id, **data.model_dump())
+    db.add(task)
+    db.flush()
+    db.refresh(task)
+    db.commit()
+    return task
+
+
+def existing_task(db: Session, task_id: int) -> FollowupTask:
+    task = db.get(FollowupTask, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="跟进事项不存在")
+    existing_candidate(db, task.candidate_id)
+    return task
+
+
+@task_router.post(
+    "/{task_id}/complete", response_model=FollowupTaskRead, summary="完成独立跟进事项",
+)
+def complete_task(
+    task_id: int, data: FollowupComplete | None = None, db: Session = Depends(get_db),
+):
+    task = existing_task(db, task_id)
+    if task.status != "pending":
+        raise HTTPException(status_code=409, detail="该跟进事项已处理")
+    task.status = "completed"
+    task.completed_at = datetime.now()
+    task.completion_note = (data.note.strip() or None) if data and data.note else None
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@task_router.post(
+    "/{task_id}/cancel", response_model=FollowupTaskRead, summary="取消独立跟进事项",
+)
+def cancel_task(task_id: int, db: Session = Depends(get_db)):
+    task = existing_task(db, task_id)
+    if task.status != "pending":
+        raise HTTPException(status_code=409, detail="该跟进事项已处理")
+    task.status = "cancelled"
+    db.commit()
+    db.refresh(task)
+    return task
+
+
 @dashboard_router.get("/summary", response_model=DashboardSummary, summary="获取首页统计")
 def dashboard_summary(db: Session = Depends(get_db)):
     today, tomorrow, _ = _day_bounds()
@@ -117,12 +209,19 @@ def dashboard_summary(db: Session = Depends(get_db)):
     def count(*conditions) -> int:
         return db.scalar(select(func.count(Candidate.id)).where(active, *conditions)) or 0
 
+    def task_count(*conditions) -> int:
+        return db.scalar(
+            select(func.count(FollowupTask.id))
+            .join(Candidate, FollowupTask.candidate_id == Candidate.id)
+            .where(active, FollowupTask.status == "pending", *conditions)
+        ) or 0
+
     return DashboardSummary(
         today_count=count(
             Candidate.next_followup_at >= today,
             Candidate.next_followup_at < tomorrow,
-        ),
-        overdue_count=count(Candidate.next_followup_at < today),
+        ) + task_count(FollowupTask.due_at >= today, FollowupTask.due_at < tomorrow),
+        overdue_count=count(Candidate.next_followup_at < today) + task_count(FollowupTask.due_at < today),
         pending_recommendation_count=count(Candidate.current_stage == "pending_recommendation"),
         interviewing_count=count(Candidate.current_stage == "interviewing"),
     )
@@ -144,25 +243,4 @@ def dashboard_stages(db: Session = Depends(get_db)):
 
 @dashboard_router.get("/todos", response_model=list[FollowupRead], summary="获取今日及逾期待办")
 def dashboard_todos(db: Session = Depends(get_db)):
-    _, tomorrow, _ = _day_bounds()
-    statement = (
-        select(Candidate, Job.title)
-        .outerjoin(Job, Candidate.job_id == Job.id)
-        .where(
-            Candidate.deleted_at.is_(None),
-            Candidate.next_followup_at.is_not(None),
-            Candidate.next_followup_at < tomorrow,
-        )
-        .order_by(Candidate.next_followup_at.asc(), Candidate.id.asc())
-        .limit(20)
-    )
-    return [FollowupRead(
-        candidate_id=candidate.id,
-        candidate_name=candidate.name,
-        current_position=candidate.current_position,
-        current_company=candidate.current_company,
-        job_title=job_title,
-        current_stage=candidate.current_stage,
-        next_action=candidate.next_action,
-        due_at=candidate.next_followup_at,
-    ) for candidate, job_title in db.execute(statement)]
+    return _followup_rows(db, "due", limit=20)

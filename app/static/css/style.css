@@ -451,6 +451,8 @@ body {
 .communication-item-header time { color: #6b7280; font-size: 13px; }
 .communication-item p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .candidate-tag { display: inline-block; margin: 4px 5px 0 0; padding: 2px 7px; border-radius: 999px; background: #e8eefb; color: #244784; font-size: 12px; }
+.followup-task-actions { display: flex; gap: 8px; margin-top: 10px; }
+.stage-history-item > .followup-task-actions { justify-content: flex-start; }
 [hidden] { display: none !important; }
 
 @media (max-width: 720px) {

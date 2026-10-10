@@ -5,13 +5,13 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from app.database import Base, engine
-from app.models import Attachment, Candidate, CandidateTag, Communication, FollowupHistory, Job, StageHistory
+from app.models import Attachment, Candidate, CandidateTag, Communication, FollowupHistory, FollowupTask, Job, StageHistory
 from app.routers.attachments import attachment_router, candidate_router
 from app.routers.ai import router as ai_router
 from app.routers.backups import router as backups_router
 from app.routers.candidates import router as candidates_router, tag_router
 from app.routers.communications import router as communications_router
-from app.routers.followups import candidate_followup_router, dashboard_router, followup_router
+from app.routers.followups import candidate_followup_router, candidate_task_router, dashboard_router, followup_router, task_router
 from app.routers.jobs import router as jobs_router
 # 计算项目根目录：当前文件所在目录的绝对路径
 BASE_DIR = Path(__file__).resolve().parent
@@ -30,6 +30,8 @@ app.include_router(ai_router)
 app.include_router(backups_router)
 app.include_router(followup_router)
 app.include_router(candidate_followup_router)
+app.include_router(candidate_task_router)
+app.include_router(task_router)
 app.include_router(dashboard_router)
 # 根据所有 Model 自动创建数据库表
 Base.metadata.create_all(bind=engine)

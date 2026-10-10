@@ -3,5 +3,6 @@ from app.models.candidate import Candidate
 from app.models.candidate_tag import CandidateTag
 from app.models.communication import Communication
 from app.models.followup_history import FollowupHistory
+from app.models.followup_task import FollowupTask
 from app.models.job import Job
 from app.models.stage_history import StageHistory
