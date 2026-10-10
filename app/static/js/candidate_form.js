@@ -10,6 +10,11 @@ const screenshotForm = document.getElementById("screenshot-form");
 const screenshotSubmitButton = document.getElementById("screenshot-submit-button");
 const communicationForm = document.getElementById("communication-form");
 const communicationSubmitButton = document.getElementById("communication-submit-button");
+const communicationCancelButton = document.getElementById("communication-cancel-button");
+let editingCommunicationId = null;
+let communicationCache = new Map();
+const tagForm = document.getElementById("tag-form");
+const tagSubmitButton = document.getElementById("tag-submit-button");
 const resumeDuplicateWarning = document.getElementById("resume-duplicate-warning");
 let confirmedDuplicateResume = null;
 const duplicateWarning = document.getElementById("duplicate-warning");
@@ -150,12 +155,36 @@ function showCommunicationMessage(text, type) {
     element.hidden = false;
 }
 
+function resetCommunicationForm() {
+    if (!communicationForm) return;
+    editingCommunicationId = null;
+    communicationForm.reset();
+    document.getElementById("communication-occurred-at").value = localDateTimeValue();
+    communicationSubmitButton.textContent = "保存沟通记录";
+    communicationCancelButton.hidden = true;
+}
+
+function showTagMessage(text, type) {
+    const element = document.getElementById("tag-message");
+    element.textContent = text;
+    element.className = `form-message ${type}`;
+    element.hidden = false;
+}
+
+async function loadCandidateTags() {
+    const response = await fetch(`/api/v1/candidates/${candidateId}/tags`);
+    if (!response.ok) throw new Error("候选人标签加载失败。");
+    const result = await response.json();
+    document.getElementById("candidate-tags").value = result.tags.join("，");
+}
+
 async function loadCommunications() {
     const list = document.getElementById("communication-list");
     try {
         const response = await fetch(`/api/v1/candidates/${candidateId}/communications`);
         if (!response.ok) throw new Error("沟通记录加载失败。");
         const communications = await response.json();
+        communicationCache = new Map(communications.map(item => [item.id, item]));
         if (!communications.length) {
             list.textContent = "暂无沟通记录";
             return;
@@ -173,12 +202,20 @@ async function loadCommunications() {
             const occurredAt = document.createElement("time");
             occurredAt.textContent = communication.occurred_at.replace("T", " ").slice(0, 16);
             details.append(channel, occurredAt);
+            const actions = document.createElement("div");
+            actions.className = "attachment-actions";
+            const editButton = document.createElement("button");
+            editButton.className = "secondary-button";
+            editButton.type = "button";
+            editButton.dataset.editCommunicationId = communication.id;
+            editButton.textContent = "编辑";
             const deleteButton = document.createElement("button");
             deleteButton.className = "danger-button";
             deleteButton.type = "button";
             deleteButton.dataset.communicationId = communication.id;
             deleteButton.textContent = "删除";
-            header.append(details, deleteButton);
+            actions.append(editButton, deleteButton);
+            header.append(details, actions);
             const content = document.createElement("p");
             content.textContent = communication.content;
             item.append(header, content);
@@ -286,6 +323,7 @@ async function loadInitialData() {
         resumeSubmitButton.disabled = true;
         screenshotSubmitButton.disabled = true;
         communicationSubmitButton.disabled = true;
+        tagSubmitButton.disabled = true;
     }
     try {
         const jobsResponse = await fetch("/api/v1/jobs");
@@ -331,6 +369,13 @@ async function loadInitialData() {
         resumeSubmitButton.disabled = false;
         screenshotSubmitButton.disabled = false;
         communicationSubmitButton.disabled = false;
+        tagSubmitButton.disabled = false;
+        try {
+            await loadCandidateTags();
+        } catch (error) {
+            showTagMessage(error.message, "error");
+            tagSubmitButton.disabled = true;
+        }
         await loadStageHistory();
         await loadFollowupHistory();
         await loadCommunications();
@@ -342,6 +387,7 @@ async function loadInitialData() {
         if (resumeSubmitButton) resumeSubmitButton.disabled = true;
         if (screenshotSubmitButton) screenshotSubmitButton.disabled = true;
         if (communicationSubmitButton) communicationSubmitButton.disabled = true;
+        if (tagSubmitButton) tagSubmitButton.disabled = true;
     }
 }
 
@@ -593,6 +639,32 @@ if (communicationForm) {
     document.getElementById("communication-occurred-at").value = localDateTimeValue();
 }
 
+tagForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const tags = getValue("candidate-tags").split(/[,，]/).map(value => value.trim()).filter(Boolean);
+    tagSubmitButton.disabled = true;
+    try {
+        const response = await fetch(`/api/v1/candidates/${candidateId}/tags`, {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({tags})
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            const detail = typeof error.detail === "string"
+                ? error.detail : error.detail?.[0]?.msg || "标签保存失败。";
+            throw new Error(detail);
+        }
+        const result = await response.json();
+        document.getElementById("candidate-tags").value = result.tags.join("，");
+        showTagMessage("标签已保存。", "success");
+    } catch (error) {
+        showTagMessage(error.message, "error");
+    } finally {
+        tagSubmitButton.disabled = false;
+    }
+});
+
 communicationForm?.addEventListener("submit", async event => {
     event.preventDefault();
     const data = {
@@ -605,9 +677,11 @@ communicationForm?.addEventListener("submit", async event => {
         return;
     }
     communicationSubmitButton.disabled = true;
+    const editingId = editingCommunicationId;
     try {
-        const response = await fetch(`/api/v1/candidates/${candidateId}/communications`, {
-            method: "POST",
+        const url = `/api/v1/candidates/${candidateId}/communications${editingId ? `/${editingId}` : ""}`;
+        const response = await fetch(url, {
+            method: editingId ? "PUT" : "POST",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify(data)
         });
@@ -617,9 +691,8 @@ communicationForm?.addEventListener("submit", async event => {
                 ? error.detail : error.detail?.[0]?.msg || "保存失败，请检查填写内容。";
             throw new Error(detail);
         }
-        communicationForm.reset();
-        document.getElementById("communication-occurred-at").value = localDateTimeValue();
-        showCommunicationMessage("沟通记录已保存。", "success");
+        resetCommunicationForm();
+        showCommunicationMessage(editingId ? "沟通记录已更新。" : "沟通记录已保存。", "success");
         await loadCommunications();
     } catch (error) {
         showCommunicationMessage(error.message, "error");
@@ -628,7 +701,31 @@ communicationForm?.addEventListener("submit", async event => {
     }
 });
 
+communicationCancelButton?.addEventListener("click", () => {
+    resetCommunicationForm();
+    document.getElementById("communication-message").hidden = true;
+});
+
 document.getElementById("communication-list")?.addEventListener("click", async event => {
+    if (communicationSubmitButton.disabled) return;
+    const editButton = event.target.closest("[data-edit-communication-id]");
+    if (editButton) {
+        const record = communicationCache.get(Number(editButton.dataset.editCommunicationId));
+        if (!record) {
+            showCommunicationMessage("这条记录已变化，请刷新页面。", "error");
+            return;
+        }
+        editingCommunicationId = record.id;
+        document.getElementById("communication-type").value = record.communication_type;
+        document.getElementById("communication-occurred-at").value = record.occurred_at.slice(0, 16);
+        document.getElementById("communication-content").value = record.content;
+        communicationSubmitButton.textContent = "保存修改";
+        communicationCancelButton.hidden = false;
+        document.getElementById("communication-message").hidden = true;
+        communicationForm.scrollIntoView({behavior: "smooth", block: "center"});
+        document.getElementById("communication-content").focus();
+        return;
+    }
     const button = event.target.closest("[data-communication-id]");
     if (!button || !window.confirm("确定删除这条沟通记录吗？删除后无法恢复。")) return;
     button.disabled = true;
@@ -638,6 +735,7 @@ document.getElementById("communication-list")?.addEventListener("click", async e
             {method: "DELETE"}
         );
         if (!response.ok) throw new Error("删除失败，请稍后重试。");
+        if (editingCommunicationId === Number(button.dataset.communicationId)) resetCommunicationForm();
         showCommunicationMessage("沟通记录已删除。", "success");
         await loadCommunications();
     } catch (error) {

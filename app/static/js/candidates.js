@@ -42,9 +42,22 @@ async function loadJobs() {
     }
 }
 
+async function loadTags() {
+    const response = await fetch("/api/v1/tags");
+    if (!response.ok) throw new Error("标签列表加载失败");
+    const tags = await response.json();
+    const select = document.getElementById("tag");
+    for (const tag of tags) {
+        const option = document.createElement("option");
+        option.value = tag;
+        option.textContent = tag;
+        select.appendChild(option);
+    }
+}
+
 function currentFilterParams() {
     const params = new URLSearchParams();
-    for (const id of ["keyword", "stage", "job_id", "city"]) {
+    for (const id of ["keyword", "stage", "job_id", "city", "tag"]) {
         const value = document.getElementById(id).value.trim();
         if (value) params.set(id, value);
     }
@@ -53,7 +66,7 @@ function currentFilterParams() {
 
 function applyUrlFilters() {
     const params = new URLSearchParams(window.location.search);
-    for (const id of ["keyword", "stage", "job_id", "city"]) {
+    for (const id of ["keyword", "stage", "job_id", "city", "tag"]) {
         const value = params.get(id);
         if (value === null) continue;
         const input = document.getElementById(id);
@@ -79,7 +92,7 @@ async function loadCandidates() {
         for (const candidate of candidates) {
             const row = document.createElement("tr");
             row.innerHTML = `
-                <td><a href="/candidates/${candidate.id}">${escapeHtml(candidate.name)}</a></td>
+                <td><a href="/candidates/${candidate.id}">${escapeHtml(candidate.name)}</a>${candidate.tags?.length ? `<br>${candidate.tags.map(tag => `<span class="candidate-tag">${escapeHtml(tag)}</span>`).join("")}` : ""}</td>
                 <td>${escapeHtml(candidate.current_position || "—")}<br><small>${escapeHtml(candidate.current_company || "—")}</small></td>
                 <td>${escapeHtml(jobNames.get(candidate.job_id) || "未关联")}</td>
                 <td>${escapeHtml(stageNames[candidate.current_stage] || candidate.current_stage)}</td>
@@ -140,7 +153,7 @@ function renderImportPreview(data) {
     appendPreviewList("需要修正的错误", data.errors);
     appendPreviewList("请核对的提醒", data.warnings);
     appendPreviewList("前 20 条预览", data.sample.map(item =>
-        `第 ${item.row} 条：${item.name} · ${item.current_position || "职位未填"} · ${item.job_title || "岗位未关联"} · ${stageNames[item.stage] || item.stage}`
+        `第 ${item.row} 条：${item.name} · ${item.current_position || "职位未填"} · ${item.job_title || "岗位未关联"} · ${stageNames[item.stage] || item.stage}${item.tags?.length ? ` · 标签：${item.tags.join("、")}` : ""}`
     ));
     importPreviewPanel.hidden = false;
 }
@@ -222,7 +235,11 @@ importConfirmButton.addEventListener("click", async () => {
     }
 });
 
-loadJobs().then(() => {
+Promise.all([loadJobs(), loadTags().catch(() => {
+    const tagFilter = document.getElementById("tag");
+    tagFilter.disabled = true;
+    tagFilter.title = "标签列表加载失败，请刷新页面";
+})]).then(() => {
     applyUrlFilters();
     loadCandidates();
 }).catch(error => {

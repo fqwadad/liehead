@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Candidate, Job
 from app.schemas.candidate import CandidateCreate
+from app.services.tags import normalize_tags
 
 
 MAX_CSV_BYTES = 2 * 1024 * 1024
@@ -39,6 +40,7 @@ class ImportRow:
     candidate: CandidateCreate
     stage: str
     job_title: str | None
+    tags: list[str]
 
 
 @dataclass
@@ -64,6 +66,7 @@ class ImportPlan:
                     "current_position": item.candidate.current_position,
                     "job_title": item.job_title,
                     "stage": item.stage,
+                    "tags": item.tags,
                 }
                 for item in self.rows[:20]
             ],
@@ -114,7 +117,7 @@ def prepare_candidate_import(raw: bytes, db: Session) -> ImportPlan:
         if len(headers) != len(set(headers)) or any(not header for header in headers):
             plan.errors.append("CSV 表头为空或有重复列名")
             return plan
-        ignored = set(headers) - set(CSV_COLUMNS) - {"目标岗位", "招聘进度", "编号", "创建时间"}
+        ignored = set(headers) - set(CSV_COLUMNS) - {"目标岗位", "招聘进度", "标签", "编号", "创建时间"}
         if ignored:
             plan.warnings.append("以下列会被忽略：" + "、".join(sorted(ignored)))
 
@@ -157,6 +160,12 @@ def prepare_candidate_import(raw: bytes, db: Session) -> ImportPlan:
                 plan.errors.append(f"第 {number} 条：招聘进度“{stage_value}”无效")
                 continue
             try:
+                tag_text = _restore_exported_cell(row.get("标签") or "")
+                tags = normalize_tags(tag_text.split("|")) if tag_text else []
+            except ValueError as exc:
+                plan.errors.append(f"第 {number} 条：标签无效：{exc}")
+                continue
+            try:
                 candidate_data = CandidateCreate.model_validate(payload)
             except ValidationError as exc:
                 detail = "；".join(f"{'.'.join(map(str, issue['loc']))}：{issue['msg']}" for issue in exc.errors())
@@ -170,7 +179,7 @@ def prepare_candidate_import(raw: bytes, db: Session) -> ImportPlan:
                         plan.warnings.append(f"第 {number} 条：{label}与{previous}相同")
                     else:
                         seen[(field, key)] = f"本文件第 {number} 条"
-            plan.rows.append(ImportRow(number, candidate_data, stage, job_title))
+            plan.rows.append(ImportRow(number, candidate_data, stage, job_title, tags))
     except csv.Error as exc:
         plan.errors.append(f"CSV 格式无效：{exc}")
     if plan.total_rows == 0 and not plan.errors:

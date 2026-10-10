@@ -71,6 +71,19 @@
 
 {% if candidate_id %}
 <section class="panel stage-panel">
+    <h2>候选人标签</h2>
+    <form id="tag-form" class="form">
+        <div class="form-group">
+            <label for="candidate-tags">标签</label>
+            <input id="candidate-tags" maxlength="320" placeholder="例如：高优先级，异地可考虑，待补简历">
+            <span class="form-hint">用逗号分隔，最多 10 个；每个标签最多 30 个字符。</span>
+        </div>
+        <div id="tag-message" class="form-message" role="status" hidden></div>
+        <div class="form-actions"><button id="tag-submit-button" class="primary-button" type="submit">保存标签</button></div>
+    </form>
+</section>
+
+<section class="panel stage-panel">
     <h2>简历与截图</h2>
     <form id="resume-form" class="form resume-form">
         <div class="form-group">
@@ -174,7 +187,10 @@
             <span class="form-hint">仅保存在本机；请避免记录不必要的敏感信息。</span>
         </div>
         <div id="communication-message" class="form-message" role="status" hidden></div>
-        <div class="form-actions"><button id="communication-submit-button" class="primary-button" type="submit">保存沟通记录</button></div>
+        <div class="form-actions">
+            <button id="communication-cancel-button" class="secondary-button" type="button" hidden>取消编辑</button>
+            <button id="communication-submit-button" class="primary-button" type="submit">保存沟通记录</button>
+        </div>
     </form>
     <div id="communication-list" class="stage-history-list communication-list">正在加载沟通记录……</div>
 </section>
@@ -187,5 +203,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=10"></script>
+<script src="{{ url_for('static', path='/js/candidate_form.js') }}?v=12"></script>
 {% endblock %}

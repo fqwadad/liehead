@@ -450,6 +450,7 @@ body {
 .communication-item-header > div { display: flex; align-items: center; gap: 12px; }
 .communication-item-header time { color: #6b7280; font-size: 13px; }
 .communication-item p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.candidate-tag { display: inline-block; margin: 4px 5px 0 0; padding: 2px 7px; border-radius: 999px; background: #e8eefb; color: #244784; font-size: 12px; }
 [hidden] { display: none !important; }
 
 @media (max-width: 720px) {
@@ -462,4 +463,6 @@ body {
     .job-candidate-progress { text-align: left; }
     .todo-item { align-items: flex-start; flex-direction: column; gap: 5px; }
     .todo-actions { width: 100%; justify-content: space-between; }
+    .communication-item-header { align-items: flex-start; flex-direction: column; }
+    .communication-item-header > div:first-child { flex-wrap: wrap; }
 }

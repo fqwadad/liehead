@@ -2,22 +2,24 @@ import csv
 import io
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
-from sqlalchemy import func, or_, select
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Candidate, Job, StageHistory
+from app.models import Candidate, CandidateTag, Job, StageHistory
 from app.schemas.candidate import (
     CandidateCreate, CandidateDuplicateCheck, CandidateDuplicateRead,
-    CandidateImportPreview, CandidateImportResult, CandidateRead,
+    CandidateImportPreview, CandidateImportResult, CandidateListRead, CandidateRead,
     CandidateStage, CandidateUpdate,
 )
 from app.schemas.stage_history import StageChange, StageHistoryRead
+from app.schemas.tag import TagRead, TagUpdate
 from app.services.candidate_import import MAX_CSV_BYTES, prepare_candidate_import
 
 
 router = APIRouter(prefix="/api/v1/candidates", tags=["候选人"])
+tag_router = APIRouter(prefix="/api/v1/tags", tags=["候选人标签"])
 STAGE_LABELS = {
     "pending_contact": "待沟通", "communicating": "沟通中",
     "pending_recommendation": "待推荐", "recommended": "已推荐",
@@ -45,6 +47,7 @@ def candidate_filters(
     stage: CandidateStage | None = None,
     job_id: int | None = None,
     city: str | None = None,
+    tag: str | None = None,
 ):
     conditions = [Candidate.deleted_at.is_(None)]
     if keyword:
@@ -61,19 +64,56 @@ def candidate_filters(
         conditions.append(Candidate.job_id == job_id)
     if city:
         conditions.append(Candidate.city.ilike(f"%{city.strip()}%"))
+    if tag and tag.strip():
+        conditions.append(
+            select(CandidateTag.id)
+            .where(
+                CandidateTag.candidate_id == Candidate.id,
+                CandidateTag.name_key == tag.strip().casefold(),
+            )
+            .exists()
+        )
     return conditions
 
 
-@router.get("", response_model=list[CandidateRead], summary="获取候选人列表")
+def candidate_tag_map(db: Session, candidate_ids: list[int]) -> dict[int, list[str]]:
+    tags: dict[int, list[str]] = {candidate_id: [] for candidate_id in candidate_ids}
+    if candidate_ids:
+        for tag in db.scalars(
+            select(CandidateTag)
+            .where(CandidateTag.candidate_id.in_(candidate_ids))
+            .order_by(CandidateTag.id)
+        ):
+            tags[tag.candidate_id].append(tag.name)
+    return tags
+
+
+@tag_router.get("", response_model=list[str], summary="获取正在使用的候选人标签")
+def list_used_tags(db: Session = Depends(get_db)):
+    return db.scalars(
+        select(CandidateTag.name)
+        .join(Candidate, CandidateTag.candidate_id == Candidate.id)
+        .where(Candidate.deleted_at.is_(None))
+        .group_by(CandidateTag.name_key)
+        .order_by(CandidateTag.name_key)
+    ).all()
+
+
+@router.get("", response_model=list[CandidateListRead], summary="获取候选人列表")
 def list_candidates(
     keyword: str | None = None,
     stage: CandidateStage | None = None,
     job_id: int | None = None,
     city: str | None = None,
+    tag: str | None = Query(default=None, max_length=30),
     db: Session = Depends(get_db),
 ):
-    statement = select(Candidate).where(*candidate_filters(keyword, stage, job_id, city))
-    return db.scalars(statement.order_by(Candidate.id.desc())).all()
+    statement = select(Candidate).where(*candidate_filters(keyword, stage, job_id, city, tag))
+    candidates = db.scalars(statement.order_by(Candidate.id.desc())).all()
+    tags = candidate_tag_map(db, [candidate.id for candidate in candidates])
+    return [CandidateListRead.model_validate(candidate).model_copy(
+        update={"tags": tags[candidate.id]}
+    ) for candidate in candidates]
 
 
 def _csv_cell(value: object) -> str:
@@ -96,20 +136,22 @@ def export_candidates_csv(
     stage: CandidateStage | None = None,
     job_id: int | None = None,
     city: str | None = None,
+    tag: str | None = Query(default=None, max_length=30),
     db: Session = Depends(get_db),
 ):
     rows = db.execute(
         select(Candidate, Job.title)
         .outerjoin(Job, Candidate.job_id == Job.id)
-        .where(*candidate_filters(keyword, stage, job_id, city))
+        .where(*candidate_filters(keyword, stage, job_id, city, tag))
         .order_by(Candidate.id.desc())
-    )
+    ).all()
+    tags = candidate_tag_map(db, [candidate.id for candidate, _ in rows])
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\r\n")
     writer.writerow([
         "编号", "姓名", "性别", "电话", "微信", "邮箱", "城市",
         "当前公司", "当前职位", "工作年限", "学历", "当前薪资", "期望薪资",
-        "目标岗位", "招聘进度", "下一步动作", "下次跟进时间", "备注", "创建时间",
+        "目标岗位", "招聘进度", "下一步动作", "下次跟进时间", "标签", "备注", "创建时间",
     ])
     for candidate, job_title in rows:
         writer.writerow([_csv_cell(value) for value in (
@@ -121,6 +163,7 @@ def export_candidates_csv(
             STAGE_LABELS.get(candidate.current_stage, candidate.current_stage),
             candidate.next_action,
             candidate.next_followup_at.strftime("%Y-%m-%d %H:%M") if candidate.next_followup_at else None,
+            "|".join(tags[candidate.id]),
             candidate.notes,
             candidate.created_at.strftime("%Y-%m-%d %H:%M") if candidate.created_at else None,
         )])
@@ -180,6 +223,12 @@ async def import_candidates(
     candidates = [Candidate(**row.candidate.model_dump(), current_stage=row.stage) for row in plan.rows]
     try:
         db.add_all(candidates)
+        db.flush()
+        db.add_all(
+            CandidateTag(candidate_id=candidate.id, name=name, name_key=name.casefold())
+            for candidate, row in zip(candidates, plan.rows)
+            for name in row.tags
+        )
         db.commit()
     except Exception:
         db.rollback()
@@ -253,6 +302,41 @@ def check_candidate_duplicates(data: CandidateDuplicateCheck, db: Session = Depe
 )
 def get_candidate(candidate_id: int, db: Session = Depends(get_db)):
     return existing_candidate(db, candidate_id)
+
+
+@router.get(
+    "/{candidate_id}/tags", response_model=TagRead, tags=["候选人标签"],
+    summary="获取候选人标签",
+)
+def get_candidate_tags(candidate_id: int, db: Session = Depends(get_db)):
+    existing_candidate(db, candidate_id)
+    tags = db.scalars(
+        select(CandidateTag.name)
+        .where(CandidateTag.candidate_id == candidate_id)
+        .order_by(CandidateTag.id)
+    ).all()
+    return TagRead(tags=tags)
+
+
+@router.put(
+    "/{candidate_id}/tags", response_model=TagRead, tags=["候选人标签"],
+    summary="替换候选人标签",
+)
+def update_candidate_tags(
+    candidate_id: int, data: TagUpdate, db: Session = Depends(get_db),
+):
+    existing_candidate(db, candidate_id)
+    try:
+        db.execute(delete(CandidateTag).where(CandidateTag.candidate_id == candidate_id))
+        db.add_all(
+            CandidateTag(candidate_id=candidate_id, name=name, name_key=name.casefold())
+            for name in data.tags
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return TagRead(tags=data.tags)
 
 
 @router.put(

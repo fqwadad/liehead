@@ -87,6 +87,41 @@ class CommunicationTests(unittest.TestCase):
         self.assertEqual(self.create(self.deleted_id, "内容", "2026-10-01T10:00:00").status_code, 404)
         self.assertEqual(self.client.get(f"/api/v1/candidates/{self.deleted_id}/communications").status_code, 404)
 
+    def test_update_record_validates_ownership_and_preserves_created_at(self):
+        first = self.create(self.first_id, "原内容", "2026-10-01T10:00:00")
+        later = self.create(self.first_id, "第二条", "2026-10-02T09:00:00")
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(later.status_code, 201)
+        record_id = first.json()["id"]
+        url = f"/api/v1/candidates/{self.first_id}/communications/{record_id}"
+        payload = {
+            "communication_type": "phone",
+            "occurred_at": "2026-10-03T15:30:00",
+            "content": "  更正后的内容  ",
+        }
+
+        wrong_owner = self.client.put(
+            f"/api/v1/candidates/{self.second_id}/communications/{record_id}", json=payload,
+        )
+        self.assertEqual(wrong_owner.status_code, 404)
+        invalid = self.client.put(url, json={**payload, "content": "   "})
+        self.assertEqual(invalid.status_code, 422)
+        self.assertEqual(self.client.get(f"/api/v1/candidates/{self.first_id}/communications").json()[-1]["content"], "原内容")
+
+        changed = self.client.put(url, json=payload)
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(changed.json()["communication_type"], "phone")
+        self.assertEqual(changed.json()["content"], "更正后的内容")
+        self.assertEqual(changed.json()["created_at"], first.json()["created_at"])
+        records = self.client.get(f"/api/v1/candidates/{self.first_id}/communications").json()
+        self.assertEqual([item["id"] for item in records], [record_id, later.json()["id"]])
+        self.assertEqual(self.client.put(
+            f"/api/v1/candidates/{self.deleted_id}/communications/{record_id}", json=payload,
+        ).status_code, 404)
+        self.assertEqual(self.client.put(
+            f"/api/v1/candidates/{self.first_id}/communications/999", json=payload,
+        ).status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

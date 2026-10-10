@@ -70,6 +70,7 @@ class CandidateImportSample(BaseModel):
     current_position: str | None
     job_title: str | None
     stage: CandidateStage
+    tags: list[str] = Field(default_factory=list)
 
 
 class CandidateImportPreview(BaseModel):
@@ -123,3 +124,7 @@ class CandidateRead(CandidateFields):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CandidateListRead(CandidateRead):
+    tags: list[str] = Field(default_factory=list)
