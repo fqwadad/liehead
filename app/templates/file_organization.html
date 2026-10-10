@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-header">
+    <h1>文件整理</h1>
+    <p>选择本机目录，先预览分类和重复项，再决定是否移动。只扫描该目录的顶层文件，不会自动删除。</p>
+</header>
+
+<section class="panel">
+    <h2>扫描目录</h2>
+    <form id="organize-scan-form" class="candidate-import-form template-upload-form">
+        <input id="organize-directory" type="text" aria-label="本机目录绝对路径" placeholder="例如 D:\下载\待整理" required>
+        <button class="primary-button" type="submit">扫描并预览</button>
+    </form>
+    <p class="form-hint">最多扫描 200 个顶层文件；超过 100 MB 的文件会跳过。按文件名和可提取文本识别简历，不使用 OCR。重复项仅按 SHA-256 标记，仍保留原文件。</p>
+    <div id="organize-message" class="form-message" role="status" hidden></div>
+</section>
+
+<section class="panel stage-panel">
+    <h2>整理预览</h2>
+    <div id="organize-preview" class="template-list">尚未扫描</div>
+    <div class="form-actions"><button id="organize-execute" class="primary-button" type="button" disabled>确认移动以上文件</button></div>
+</section>
+
+<section class="panel stage-panel">
+    <h2>整理历史</h2>
+    <div id="organize-history" class="template-list">正在加载……</div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/file_organization.js') }}?v=1"></script>
+{% endblock %}

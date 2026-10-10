@@ -4,6 +4,8 @@
 data/*.db
 data/candidates/
 data/backups/
+data/templates/
+data/generated/
 .env
 uploads/
 generated/

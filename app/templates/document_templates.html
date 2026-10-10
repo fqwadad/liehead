@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-header">
+    <h1>{{ "推荐" if active_page == "recommendations" else "模板中心" }}</h1>
+    <p>用候选人和岗位资料生成 Word 推荐文件。人工发送后，可登记推荐记录并决定是否更新招聘进度。</p>
+</header>
+
+<section class="panel">
+    <h2>Word 模板</h2>
+    <p class="form-hint">内置基础模板可直接使用。自定义模板请在 Word 中编辑 DOCX，使用 <code>{{ "{{姓名}}" }}</code> 等字段后上传，最多 5 MB。</p>
+    <div id="template-list" class="template-list">正在加载模板……</div>
+    <form id="template-upload-form" class="candidate-import-form template-upload-form">
+        <input id="template-name" name="name" type="text" placeholder="模板名称" aria-label="模板名称" maxlength="100" required>
+        <input id="template-file" name="file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="选择 DOCX 模板" required>
+        <button class="secondary-button" type="submit">导入模板</button>
+    </form>
+    <div id="template-message" class="form-message" role="status" hidden></div>
+</section>
+
+<section class="panel stage-panel">
+    <h2>生成推荐资料</h2>
+    <form id="document-form" class="form">
+        <div class="form-grid">
+            <div class="form-group"><label for="document-candidate">候选人 *</label><select id="document-candidate" required><option value="">请选择候选人</option></select></div>
+            <div class="form-group"><label for="document-job">目标岗位 *</label><select id="document-job" required><option value="">请选择岗位</option></select></div>
+            <div class="form-group"><label for="document-template">Word 模板 *</label><select id="document-template" required><option value="">请选择模板</option></select></div>
+        </div>
+        <div class="form-group"><label for="document-reason">推荐理由</label><textarea id="document-reason" rows="5" maxlength="5000" placeholder="请人工填写推荐亮点、经历与岗位的关联"></textarea></div>
+        <p class="form-hint">生成的 DOCX 保存在本机，并在下方保留下载记录。当前不调用 AI，也不会自动发送给甲方。</p>
+        <div class="form-actions"><button id="document-submit" class="primary-button" type="submit">检查字段并生成</button></div>
+    </form>
+    <div id="document-message" class="form-message" role="status" hidden></div>
+</section>
+
+<section class="panel stage-panel">
+    <h2>已生成文件</h2>
+    <p class="form-hint">“确认已发送”只用于记录你已经通过外部渠道发送的事实，LieHead 不会代发文件。</p>
+    <div id="document-list" class="template-list">正在加载文件……</div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/document_templates.js') }}?v=1"></script>
+{% endblock %}

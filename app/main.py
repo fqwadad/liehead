@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from app.database import Base, engine
-from app.models import Attachment, Candidate, CandidateTag, Communication, FollowupHistory, FollowupTask, Job, StageHistory
+from app.models import Attachment, Candidate, CandidateTag, Communication, DocumentTemplate, FileOrganizationBatch, FileOrganizationMove, FollowupHistory, FollowupTask, GeneratedDocument, Job, StageHistory
 from app.routers.attachments import attachment_router, candidate_router
 from app.routers.ai import router as ai_router
 from app.routers.backups import router as backups_router
@@ -13,6 +13,8 @@ from app.routers.candidates import router as candidates_router, tag_router
 from app.routers.communications import router as communications_router
 from app.routers.followups import candidate_followup_router, candidate_task_router, dashboard_router, followup_router, task_router
 from app.routers.jobs import router as jobs_router
+from app.routers.documents import router as document_templates_router, document_router as generated_documents_router, recommendation_router
+from app.routers.file_organization import router as file_organization_router
 # 计算项目根目录：当前文件所在目录的绝对路径
 BASE_DIR = Path(__file__).resolve().parent
 # 创建 FastAPI 应用实例
@@ -33,6 +35,10 @@ app.include_router(candidate_followup_router)
 app.include_router(candidate_task_router)
 app.include_router(task_router)
 app.include_router(dashboard_router)
+app.include_router(document_templates_router)
+app.include_router(generated_documents_router)
+app.include_router(recommendation_router)
+app.include_router(file_organization_router)
 # 根据所有 Model 自动创建数据库表
 Base.metadata.create_all(bind=engine)
 # 挂载静态文件目录
@@ -137,6 +143,31 @@ async def followups_page(request: Request):
         request=request,
         name="followups.html",
         context={"page_title": "跟进", "active_page": "followups"},
+    )
+
+
+@app.get("/document-templates", response_class=HTMLResponse, include_in_schema=False)
+async def document_templates_page(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="document_templates.html",
+        context={"page_title": "模板中心", "active_page": "document_templates"},
+    )
+
+
+@app.get("/file-organization", response_class=HTMLResponse, include_in_schema=False)
+async def file_organization_page(request: Request):
+    return templates.TemplateResponse(
+        request=request, name="file_organization.html",
+        context={"page_title": "文件整理", "active_page": "file_organization"},
+    )
+
+
+@app.get("/recommendations", response_class=HTMLResponse, include_in_schema=False)
+async def recommendations_page(request: Request):
+    return templates.TemplateResponse(
+        request=request, name="document_templates.html",
+        context={"page_title": "推荐", "active_page": "recommendations"},
     )
 
 

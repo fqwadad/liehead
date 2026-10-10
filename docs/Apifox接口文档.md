@@ -544,6 +544,44 @@ GET /api/v1/dashboard/todos
 
 返回逾期和今日待跟进事项，按跟进时间升序排列，最多 20 条。
 
+## Word 模板与生成文件
+
+模板中心页面位于 `/document-templates`。所有 DOCX 都保存在本机；生成动作不会调用 AI、发送文件或自动更新招聘阶段。只有人工确认已通过外部渠道发送后，才可新增推荐记录并可选更新进度。
+
+```http
+GET    /api/v1/document-templates
+POST   /api/v1/document-templates
+GET    /api/v1/document-templates/{template_id}/fields
+GET    /api/v1/document-templates/{template_id}/download
+PATCH  /api/v1/document-templates/{template_id}
+DELETE /api/v1/document-templates/{template_id}
+POST   /api/v1/generated-documents/preview
+POST   /api/v1/generated-documents
+GET    /api/v1/generated-documents?candidate_id={candidate_id}
+GET    /api/v1/generated-documents/{document_id}/download
+GET    /api/v1/recommendations?candidate_id={candidate_id}
+POST   /api/v1/recommendations
+```
+
+导入模板使用 `multipart/form-data` 的 `name` 和 `file` 字段，接受最大 5 MB 的 `.docx`。内置模板不可删除；自定义模板删除后不再显示，已生成的文件仍可下载。`PATCH` 可修改 `name` 或 `is_active`。
+
+预览与生成的 JSON 请求体包含 `template_id`、`candidate_id`、`job_id`、可选的 `recommendation_reason`；生成时还可传 `allow_blank_fields`。预览返回模板字段和缺失字段。若有缺失字段而未明确允许留空，生成接口返回 `422`。生成成功返回文件记录，再通过下载接口获取 DOCX。备份 ZIP 同时包含已上传模板和已生成文件。
+
+确认发送请求体：`document_id`、`channel`（实际发送方式）、可选 `note`、`update_stage`（默认 `false`）。仅登记实际已发生的发送行为，接口不代发。若选择更新进度，只有候选人仍处于待沟通、沟通中、待推荐或已推荐时才可自动联动；后续/结束阶段需单独调整。重复登记同一文件返回 `409`。
+
+## 文件整理
+
+文件整理页位于 `/file-organization`。输入本机绝对目录，仅扫描顶层普通文件。单次最多 200 个文件，超过 100 MB 的文件跳过；不读取网络共享、项目目录或其上级目录。预览不移动文件，`plan_id` 10 分钟有效。
+
+```http
+POST /api/v1/file-organization/preview
+POST /api/v1/file-organization/execute
+GET  /api/v1/file-organization/history
+POST /api/v1/file-organization/{batch_id}/undo
+```
+
+预览请求体：`{"directory":"D:\\待整理"}`，返回 `plan_id` 和逐文件分类、目标路径、SHA-256、重复标记。执行请求体：`{"plan_id":"..."}`。源文件若在预览后发生变化或目标路径被占用，拒绝移动。撤销前再次核验 SHA-256 与原路径是否空闲，整批通过才恢复。不自动删除重复文件。
+
 ## 后续新增接口时的约定
 
 - 路径保持 `/api/v1/...` 前缀。

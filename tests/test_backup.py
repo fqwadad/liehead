@@ -67,6 +67,27 @@ class BackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             get_backup_path("../liehead.db")
 
+    def test_backup_includes_uploaded_templates_and_generated_documents(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data_dir, _ = self._sample_data(folder)
+            template = data_dir / "templates" / "example.docx"
+            generated = data_dir / "generated" / "result.docx"
+            template.parent.mkdir()
+            generated.parent.mkdir()
+            template.write_bytes(b"template")
+            generated.write_bytes(b"result")
+            with closing(sqlite3.connect(data_dir / "liehead.db")) as connection:
+                with connection:
+                    connection.execute("CREATE TABLE document_templates (id INTEGER PRIMARY KEY, stored_path TEXT)")
+                    connection.execute("CREATE TABLE generated_documents (id INTEGER PRIMARY KEY, stored_path TEXT)")
+                    connection.execute("INSERT INTO document_templates (stored_path) VALUES ('templates/example.docx')")
+                    connection.execute("INSERT INTO generated_documents (stored_path) VALUES ('generated/result.docx')")
+            info = create_backup(data_dir, data_dir / "backups")
+            with zipfile.ZipFile(data_dir / "backups" / info.filename) as archive:
+                self.assertEqual(archive.read("data/templates/example.docx"), b"template")
+                self.assertEqual(archive.read("data/generated/result.docx"), b"result")
+                self.assertEqual(json.loads(archive.read("manifest.json"))["format_version"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

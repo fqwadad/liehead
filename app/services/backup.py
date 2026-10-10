@@ -83,6 +83,17 @@ def create_backup(data_dir: Path = DATA_DIR, backup_dir: Path = BACKUP_DIR) -> B
                 stored_paths = [row[0] for row in saved_database.execute(
                     "SELECT stored_path FROM attachments ORDER BY id"
                 )]
+                tables = {row[0] for row in saved_database.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )}
+                if "document_templates" in tables:
+                    stored_paths += [row[0] for row in saved_database.execute(
+                        "SELECT stored_path FROM document_templates WHERE stored_path IS NOT NULL"
+                    )]
+                if "generated_documents" in tables:
+                    stored_paths += [row[0] for row in saved_database.execute(
+                        "SELECT stored_path FROM generated_documents"
+                    )]
 
             attachment_count = 0
             with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -91,19 +102,21 @@ def create_backup(data_dir: Path = DATA_DIR, backup_dir: Path = BACKUP_DIR) -> B
                     relative = Path(stored_path)
                     if (
                         relative.is_absolute() or len(relative.parts) < 2
-                        or relative.parts[0] != "candidates" or ".." in relative.parts
+                        or relative.parts[0] not in {"candidates", "templates", "generated"}
+                        or ".." in relative.parts
                     ):
                         raise BackupError("数据库中存在无效的附件路径，备份已停止")
                     path = (data_dir / relative).resolve()
                     if not path.is_relative_to(data_dir.resolve()) or not path.is_file():
                         raise BackupError("有附件文件丢失或超出数据目录，备份已停止")
                     archive.write(path, (Path("data") / relative).as_posix())
-                    attachment_count += 1
+                    if relative.parts[0] == "candidates":
+                        attachment_count += 1
                 archive.writestr("manifest.json", json.dumps({
-                    "format_version": 1,
+                    "format_version": 2,
                     "created_at": created_at.isoformat(timespec="seconds"),
                     "attachment_count": attachment_count,
-                    "contents": ["data/liehead.db", "data/candidates/"],
+                    "contents": ["data/liehead.db", "data/candidates/", "data/templates/", "data/generated/"],
                 }, ensure_ascii=False, indent=2))
             with zipfile.ZipFile(partial) as archive:
                 bad_file = archive.testzip()
