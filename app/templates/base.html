@@ -20,7 +20,7 @@
 
     <link
         rel="stylesheet"
-        href="{{ url_for('static', path='/css/style.css') }}?v=26"
+        href="{{ url_for('static', path='/css/style.css') }}?v=27"
     >
 
     {% block extra_css %}
@@ -85,7 +85,7 @@
 
                 <a class="nav-item {% if active_page == 'document_templates' %}active{% endif %}" href="/document-templates" {% if active_page == 'document_templates' %}aria-current="page"{% endif %}><svg class="nav-icon"><use href="#icon-file"/></svg><span>模板中心</span></a>
 
-                <span class="nav-item nav-item-disabled" title="尚未开放"><svg class="nav-icon"><use href="#icon-spark"/></svg><span>AI 助手</span></span>
+                <a class="nav-item {% if active_page == 'ai_assistant' %}active{% endif %}" href="/ai-assistant" {% if active_page == 'ai_assistant' %}aria-current="page"{% endif %}><svg class="nav-icon"><use href="#icon-spark"/></svg><span>AI 助手</span></a>
                 <a class="nav-item {% if active_page == 'recommendations' %}active{% endif %}" href="/recommendations#document-list" {% if active_page == 'recommendations' %}aria-current="page"{% endif %}><svg class="nav-icon"><use href="#icon-layers"/></svg><span>推荐</span></a>
                 <a class="nav-item {% if active_page == 'file_organization' %}active{% endif %}" href="/file-organization" {% if active_page == 'file_organization' %}aria-current="page"{% endif %}><svg class="nav-icon"><use href="#icon-file"/></svg><span>文件整理</span></a>
                 <span class="nav-label nav-label-secondary">规划中的功能</span>

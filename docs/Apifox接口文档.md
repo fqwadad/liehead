@@ -409,15 +409,20 @@ DELETE /api/v1/attachments/{attachment_id}
 
 ## AI 配置与连接测试
 
-AI 服务通过服务端环境变量 `LIEHEAD_AI_BASE_URL`、`LIEHEAD_AI_MODEL`、`LIEHEAD_AI_API_KEY` 配置。API Key 不保存在数据库，也不会出现在接口响应中。当前使用 Chat Completions 风格接口；未配置 AI 时，其他业务照常工作。
+可在设置页保存 API 基础地址、模型名和 API Key。配置使用 Windows 当前用户加密，写入已被 Git 忽略的 `data/ai-config.bin`；密钥不存数据库，也不出现在接口响应中。仍支持服务端环境变量 `LIEHEAD_AI_BASE_URL`、`LIEHEAD_AI_MODEL`、`LIEHEAD_AI_API_KEY`，但网页保存的配置优先。当前使用 Chat Completions 风格接口；未配置 AI 时，其他业务照常工作。
 
 ### 查看配置状态
 
 ```http
 GET /api/v1/ai/config
+PUT /api/v1/ai/config
+DELETE /api/v1/ai/config
+POST /api/v1/ai/draft
 ```
 
-返回 `configured`、`base_url`、`model`、`key_configured`，不返回 API Key。
+查看返回 `configured`、`base_url`、`model`、`key_configured`、`source`，不返回 API Key。保存请求体包含 `base_url`、`model`、`api_key`；已有密钥时 `api_key` 可留空以保留旧值。清除网页配置后恢复环境变量配置。
+
+草稿接口请求体：`task` 为 `summary`、`match` 或 `recommendation`，另传 `candidate_text`、可选 `job_text` 和 `consent: true`。必须带 `X-LieHead-Request: ai-draft`，否则拒绝。除摘要外均需岗位要求。用户在 AI 助手页确认后才调用；返回文字草稿，不自动保存或更改候选人进度。
 
 ### 测试模型连接
 
@@ -429,7 +434,7 @@ POST /api/v1/ai/test
 
 ## 本地数据备份
 
-备份 ZIP 包含 SQLite 一致性快照 `data/liehead.db`、数据库中登记的候选人附件文件（简历和沟通截图）及 `manifest.json`。备份保存在本机 `data/backups/`，该目录已加入 `.gitignore`。备份可能含个人信息，下载后请妥善保存。当前不提供恢复或删除接口。
+备份 ZIP 包含 SQLite 一致性快照 `data/liehead.db`、候选人附件、Word 模板和生成文件及 `manifest.json`，但**不包含 AI API Key 或 `data/ai-config.bin`**。备份保存在本机 `data/backups/`，该目录已加入 `.gitignore`。备份可能含个人信息，下载后请妥善保存。当前不提供恢复或删除接口。
 
 ### 查看备份列表
 

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<header class="page-header">
+    <h1>AI 助手</h1>
+    <p>将材料整理成草稿，供你核对和修改；不自动决定候选人是否合适，也不修改招聘记录。</p>
+</header>
+
+<section class="panel">
+    <h2>生成草稿</h2>
+    <p class="form-hint">使用前请先在<a href="/settings">设置</a>中保存 API 基础地址、模型名和密钥。下面填写的文字只在你确认后发送给服务商，可能产生费用。</p>
+    <form id="ai-draft-form" class="form">
+        <div class="form-group"><label for="ai-task">任务</label><select id="ai-task"><option value="summary">候选人摘要</option><option value="match">岗位匹配要点</option><option value="recommendation">推荐理由草稿</option></select></div>
+        <div class="form-group"><label for="ai-candidate-text">候选人材料 *</label><textarea id="ai-candidate-text" rows="9" maxlength="12000" placeholder="粘贴需要分析的简历或沟通记录。发送前可自行删去电话、身份证号等敏感信息。" required></textarea></div>
+        <div class="form-group"><label for="ai-job-text">岗位要求（匹配和推荐理由必填）</label><textarea id="ai-job-text" rows="7" maxlength="8000" placeholder="粘贴岗位描述或关键要求"></textarea></div>
+        <div class="form-actions"><button id="ai-draft-submit" class="primary-button" type="submit">预览并确认发送</button></div>
+    </form>
+    <div id="ai-draft-message" class="form-message" role="status" hidden></div>
+</section>
+
+<dialog id="ai-send-preview" class="ai-send-preview">
+    <h2>确认发送给模型的内容</h2>
+    <p>下面的文字将发送到设置中的模型服务商，可能产生费用。请检查并删除不希望分享的个人信息。</p>
+    <pre id="ai-send-preview-text"></pre>
+    <div class="form-actions"><button id="ai-send-cancel" class="secondary-button" type="button">返回修改</button><button id="ai-send-confirm" class="primary-button" type="button">确认发送</button></div>
+</dialog>
+
+<section class="panel stage-panel">
+    <h2>可编辑草稿</h2>
+    <div class="form-group"><label for="ai-draft-result">请人工核对事实后再使用</label><textarea id="ai-draft-result" rows="13" placeholder="模型回复将显示在这里，可继续编辑。"></textarea></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/ai_assistant.js') }}?v=1"></script>
+{% endblock %}

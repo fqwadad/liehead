@@ -746,6 +746,9 @@ html[data-theme="light"] code { color: #085d65; }
 .template-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
 .template-upload-form { margin-top: 18px; }
 .template-upload-form input[type="text"] { min-width: 180px; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); background: var(--surface-soft); }
+.ai-send-preview { width: min(760px, calc(100vw - 32px)); max-height: 85vh; padding: 24px; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 24px 80px rgba(0, 0, 0, .3); }
+.ai-send-preview::backdrop { background: rgba(10, 20, 32, .7); }
+.ai-send-preview pre { max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; color: var(--text); background: var(--surface-soft); border: 1px solid var(--border); border-radius: 8px; }
 @media (max-width: 640px) {
     .template-row { align-items: flex-start; flex-direction: column; }
     .template-actions { justify-content: flex-start; }

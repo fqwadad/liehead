@@ -8,15 +8,24 @@
 
 <section class="panel ai-settings-panel">
     <h2>AI 模型连接</h2>
-    <p>当前使用兼容 Chat Completions 的模型接口。API Key 只从服务端环境变量读取，不会显示在网页或接口响应中。</p>
+    <p>支持 Chat Completions 兼容接口。填写服务商提供的 API 基础地址、模型名和密钥；密钥用 Windows 当前用户加密后保存在本机，不会显示在网页或接口响应中。</p>
     <dl class="ai-config-list">
         <div><dt>接口地址</dt><dd id="ai-base-url">读取中……</dd></div>
         <div><dt>模型</dt><dd id="ai-model">读取中……</dd></div>
         <div><dt>API Key</dt><dd id="ai-key-status">读取中……</dd></div>
     </dl>
+    <form id="ai-config-form" class="form">
+        <div class="form-group"><label for="ai-base-url-input">API 基础地址 *</label><input id="ai-base-url-input" type="url" placeholder="https://服务商地址/v1" autocomplete="url" required><small>填基础地址，不要填 /chat/completions。</small></div>
+        <div class="form-grid">
+            <div class="form-group"><label for="ai-model-input">模型名 *</label><input id="ai-model-input" type="text" placeholder="服务商提供的模型 ID" maxlength="100" required></div>
+            <div class="form-group"><label for="ai-key-input">API Key *</label><input id="ai-key-input" type="password" placeholder="留空表示保留现有密钥" maxlength="500" autocomplete="new-password"></div>
+        </div>
+        <div class="form-actions"><button id="ai-save-button" class="primary-button" type="submit">保存配置</button><button id="ai-clear-button" class="secondary-button" type="button">清除网页配置</button></div>
+    </form>
+    <div id="ai-save-message" class="form-message" role="status" hidden></div>
     <details class="ai-config-help">
-        <summary>如何配置？</summary>
-        <p>先停止服务，在启动 LieHead 的同一个 PowerShell 窗口设置以下变量，再启动服务。地址和模型名由你选择的服务商提供；不要把真实密钥提交到 Git。</p>
+        <summary>环境变量方式（可选）</summary>
+        <p>也可在启动服务的 PowerShell 窗口设置环境变量。若已在网页保存配置，以网页配置为准；清除后恢复使用环境变量。不要把真实密钥提交到 Git。</p>
         <pre>$env:LIEHEAD_AI_BASE_URL = "服务商提供的 API 基础地址"
 $env:LIEHEAD_AI_MODEL = "服务商提供的模型名"
 $secret = Read-Host "API Key" -AsSecureString
@@ -26,7 +35,7 @@ $env:LIEHEAD_AI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Passw
     </details>
     <button id="ai-test-button" class="primary-button" type="button" disabled>测试连接</button>
     <div id="ai-test-message" class="form-message" role="status" hidden></div>
-    <p class="form-hint ai-privacy-hint">连接测试只发送一条短消息，不包含简历或候选人资料；模型服务商可能计费。将来使用 AI 简历分析时，需要你主动点击并确认发送。</p>
+    <p class="form-hint ai-privacy-hint">连接测试只发送一条短消息，不包含简历或候选人资料；模型服务商可能计费。发送候选人资料前会另行要求确认。</p>
 </section>
 
 <section class="panel ai-settings-panel backup-panel">
@@ -41,5 +50,5 @@ $env:LIEHEAD_AI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Passw
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/settings.js') }}?v=2"></script>
+<script src="{{ url_for('static', path='/js/settings.js') }}?v=3"></script>
 {% endblock %}

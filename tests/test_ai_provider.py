@@ -1,13 +1,16 @@
 import json
 import os
+import tempfile
 import unittest
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.routers.ai import router
+from app.routers.ai import get_ai_config_store, router
+from app.services.ai_config_store import AIConfigStore
 from app.services.ai_provider import (
     AIConfig,
     AIConfigurationError,
@@ -63,6 +66,52 @@ class AIProviderTests(unittest.TestCase):
     def test_plain_http_remote_endpoint_is_rejected(self):
         with self.assertRaises(AIConfigurationError):
             AIConfig("http://example.com/v1", "model", "key").validate()
+
+    def test_draft_requires_confirmation_and_uses_configured_provider(self):
+        app = FastAPI()
+        app.include_router(router)
+        client = TestClient(app)
+        body = {"task": "match", "candidate_text": "有 Python 开发经验",
+                "job_text": "需要 Python", "consent": True}
+        self.assertEqual(client.post("/api/v1/ai/draft", json=body).status_code, 403)
+        body["consent"] = False
+        self.assertEqual(client.post("/api/v1/ai/draft", json=body,
+                                     headers={"X-LieHead-Request": "ai-draft"}).status_code, 403)
+        body["consent"] = True
+        with patch("app.routers.ai.OpenAICompatibleProvider") as provider, \
+             patch("app.routers.ai.AIConfigStore.load", return_value=AIConfig(
+                 "https://example.com/v1", "example-model", "test-key")):
+            provider.return_value.generate.return_value = "事实匹配，仍需人工核实。"
+            result = client.post("/api/v1/ai/draft", json=body,
+                                 headers={"X-LieHead-Request": "ai-draft"})
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("人工核实", result.json()["draft"])
+
+    @unittest.skipUnless(os.name == "nt", "DPAPI is Windows-only")
+    def test_web_config_is_encrypted_and_key_is_never_returned(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = AIConfigStore(Path(folder) / "ai-config.bin")
+            app = FastAPI()
+            app.include_router(router)
+            app.dependency_overrides[get_ai_config_store] = lambda: store
+            client = TestClient(app)
+            saved = client.put("/api/v1/ai/config", json={
+                "base_url": "https://example.com/v1", "model": "example-model",
+                "api_key": "private-test-key",
+            })
+            self.assertEqual(saved.status_code, 200)
+            self.assertTrue(saved.json()["configured"])
+            self.assertNotIn("private-test-key", saved.text)
+            self.assertNotIn(b"private-test-key", store.path.read_bytes())
+            self.assertEqual(store.load().api_key, "private-test-key")
+            updated = client.put("/api/v1/ai/config", json={
+                "base_url": "https://example.com/v1", "model": "second-model", "api_key": None,
+            })
+            self.assertEqual(updated.status_code, 200)
+            self.assertEqual(store.load().model, "second-model")
+            self.assertEqual(store.load().api_key, "private-test-key")
+            self.assertEqual(client.delete("/api/v1/ai/config").status_code, 204)
+            self.assertFalse(store.path.exists())
 
 
 if __name__ == "__main__":

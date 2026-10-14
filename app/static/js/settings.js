@@ -1,5 +1,13 @@
 const aiTestButton = document.getElementById("ai-test-button");
 const aiTestMessage = document.getElementById("ai-test-message");
+const aiForm = document.getElementById("ai-config-form");
+const aiSaveMessage = document.getElementById("ai-save-message");
+
+function showAISaveMessage(text, kind) {
+    aiSaveMessage.hidden = false;
+    aiSaveMessage.className = `form-message ${kind}`;
+    aiSaveMessage.textContent = text;
+}
 
 async function loadAIConfig() {
     try {
@@ -9,11 +17,52 @@ async function loadAIConfig() {
         document.getElementById("ai-base-url").textContent = config.base_url || "未配置";
         document.getElementById("ai-model").textContent = config.model || "未配置";
         document.getElementById("ai-key-status").textContent = config.key_configured ? "已配置（不显示密钥）" : "未配置";
+        document.getElementById("ai-base-url-input").value = config.base_url || "";
+        document.getElementById("ai-model-input").value = config.model || "";
         aiTestButton.disabled = !config.configured;
     } catch (error) {
         document.getElementById("ai-base-url").textContent = error.message;
     }
 }
+
+aiForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = document.getElementById("ai-save-button");
+    button.disabled = true;
+    const keyInput = document.getElementById("ai-key-input");
+    try {
+        const response = await fetch("/api/v1/ai/config", {
+            method: "PUT", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                base_url: document.getElementById("ai-base-url-input").value.trim(),
+                model: document.getElementById("ai-model-input").value.trim(),
+                api_key: keyInput.value || null
+            })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "保存失败");
+        keyInput.value = "";
+        await loadAIConfig();
+        showAISaveMessage("已加密保存在本机。现在可以测试连接。", "success");
+    } catch (error) {
+        showAISaveMessage(error.message, "error");
+    } finally {
+        button.disabled = false;
+    }
+});
+
+document.getElementById("ai-clear-button")?.addEventListener("click", async () => {
+    if (!window.confirm("清除网页保存的模型配置？如果设置了环境变量，将恢复使用环境变量。")) return;
+    try {
+        const response = await fetch("/api/v1/ai/config", {method: "DELETE"});
+        if (!response.ok) throw new Error("清除失败");
+        document.getElementById("ai-key-input").value = "";
+        await loadAIConfig();
+        showAISaveMessage("网页配置已清除。", "success");
+    } catch (error) {
+        showAISaveMessage(error.message, "error");
+    }
+});
 
 aiTestButton?.addEventListener("click", async () => {
     aiTestButton.disabled = true;

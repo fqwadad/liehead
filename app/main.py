@@ -171,6 +171,14 @@ async def recommendations_page(request: Request):
     )
 
 
+@app.get("/ai-assistant", response_class=HTMLResponse, include_in_schema=False)
+async def ai_assistant_page(request: Request):
+    return templates.TemplateResponse(
+        request=request, name="ai_assistant.html",
+        context={"page_title": "AI 助手", "active_page": "ai_assistant"},
+    )
+
+
 # 健康检查接口：GET /api/v1/health
 @app.get("/api/v1/health")
 async def health():

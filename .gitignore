@@ -6,6 +6,7 @@ data/candidates/
 data/backups/
 data/templates/
 data/generated/
+data/ai-config.bin
 .env
 uploads/
 generated/
