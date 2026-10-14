@@ -5,7 +5,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from app.database import Base, engine
-from app.models import Attachment, Candidate, CandidateTag, Communication, DocumentTemplate, FileOrganizationBatch, FileOrganizationMove, FollowupHistory, FollowupTask, GeneratedDocument, Job, StageHistory
+from app.models import AIDraft, Attachment, Candidate, CandidateTag, Communication, DocumentTemplate, FileOrganizationBatch, FileOrganizationMove, FollowupHistory, FollowupTask, GeneratedDocument, Job, StageHistory
 from app.routers.attachments import attachment_router, candidate_router
 from app.routers.ai import router as ai_router
 from app.routers.backups import router as backups_router

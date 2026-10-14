@@ -25,9 +25,11 @@
             <div class="form-group"><label for="document-candidate">候选人 *</label><select id="document-candidate" required><option value="">请选择候选人</option></select></div>
             <div class="form-group"><label for="document-job">目标岗位 *</label><select id="document-job" required><option value="">请选择岗位</option></select></div>
             <div class="form-group"><label for="document-template">Word 模板 *</label><select id="document-template" required><option value="">请选择模板</option></select></div>
+            <div class="form-group"><label for="document-summary">已保存的候选人摘要</label><select id="document-summary"><option value="">不使用 AI 摘要</option></select></div>
         </div>
+        <div class="form-group"><label for="document-summary-preview">摘要内容预览</label><textarea id="document-summary-preview" rows="4" readonly placeholder="选择摘要后可在这里核对内容"></textarea></div>
         <div class="form-group"><label for="document-reason">推荐理由</label><textarea id="document-reason" rows="5" maxlength="5000" placeholder="请人工填写推荐亮点、经历与岗位的关联"></textarea></div>
-        <p class="form-hint">生成的 DOCX 保存在本机，并在下方保留下载记录。当前不调用 AI，也不会自动发送给甲方。</p>
+        <p class="form-hint">摘要只会在你明确选择后填入模板的 <code>{{ "{{AI候选人摘要}}" }}</code> 字段；这一步不调用模型，也不会自动发送给甲方。</p>
         <div class="form-actions"><button id="document-submit" class="primary-button" type="submit">检查字段并生成</button></div>
     </form>
     <div id="document-message" class="form-message" role="status" hidden></div>
@@ -41,5 +43,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/document_templates.js') }}?v=1"></script>
+<script src="{{ url_for('static', path='/js/document_templates.js') }}?v=3"></script>
 {% endblock %}

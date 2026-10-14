@@ -10,3 +10,4 @@ from app.models.document_template import DocumentTemplate
 from app.models.generated_document import GeneratedDocument
 from app.models.recommendation import Recommendation
 from app.models.file_organization import FileOrganizationBatch, FileOrganizationMove
+from app.models.ai_draft import AIDraft

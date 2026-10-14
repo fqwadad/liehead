@@ -9,6 +9,11 @@
 <section class="panel">
     <h2>生成草稿</h2>
     <p class="form-hint">使用前请先在<a href="/settings">设置</a>中保存 API 基础地址、模型名和密钥。下面填写的文字只在你确认后发送给服务商，可能产生费用。</p>
+    <div class="form-grid">
+        <div class="form-group"><label for="ai-candidate-select">本地候选人</label><select id="ai-candidate-select"><option value="">请选择</option></select><button id="ai-load-candidate" class="secondary-button" type="button">载入资料与最新简历文字</button></div>
+        <div class="form-group"><label for="ai-job-select">本地岗位</label><select id="ai-job-select"><option value="">请选择</option></select><button id="ai-load-job" class="secondary-button" type="button">载入岗位要求</button></div>
+    </div>
+    <p class="form-hint">载入只发生在本机。你可以在下方删改隐私信息；点击“确认发送”前不会调用模型。</p>
     <form id="ai-draft-form" class="form">
         <div class="form-group"><label for="ai-task">任务</label><select id="ai-task"><option value="summary">候选人摘要</option><option value="match">岗位匹配要点</option><option value="recommendation">推荐理由草稿</option></select></div>
         <div class="form-group"><label for="ai-candidate-text">候选人材料 *</label><textarea id="ai-candidate-text" rows="9" maxlength="12000" placeholder="粘贴需要分析的简历或沟通记录。发送前可自行删去电话、身份证号等敏感信息。" required></textarea></div>
@@ -28,9 +33,17 @@
 <section class="panel stage-panel">
     <h2>可编辑草稿</h2>
     <div class="form-group"><label for="ai-draft-result">请人工核对事实后再使用</label><textarea id="ai-draft-result" rows="13" placeholder="模型回复将显示在这里，可继续编辑。"></textarea></div>
+    <p class="form-hint">点击保存后才会写入本机数据库；只保存草稿内容和关联的候选人、岗位，不保存输入给模型的简历/JD 原文。</p>
+    <div class="form-actions"><button id="ai-save-draft" class="primary-button" type="button">保存本地草稿</button><button id="ai-new-draft" class="secondary-button" type="button">另存为新草稿</button><button id="ai-use-recommendation" class="secondary-button" type="button" hidden>将核对后的理由带到推荐资料</button></div>
+</section>
+
+<section class="panel stage-panel">
+    <h2>本地草稿历史</h2>
+    <p class="form-hint">最多显示最近 100 条；选择候选人时仅显示该候选人的草稿。</p>
+    <div id="ai-draft-history" class="template-list">正在加载……</div>
 </section>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/ai_assistant.js') }}?v=1"></script>
+<script src="{{ url_for('static', path='/js/ai_assistant.js') }}?v=3"></script>
 {% endblock %}

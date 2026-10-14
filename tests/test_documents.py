@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
-from app.models import Candidate, Job
+from app.models import AIDraft, Candidate, Job
 from app.routers.documents import (
     document_router, get_document_data_dir, recommendation_router, router as template_router,
 )
@@ -147,6 +147,49 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/recommendations", json={
             "document_id": document_id, "channel": "邮件",
         }).status_code, 409)
+
+    def test_selected_candidate_summary_fills_custom_template(self):
+        with self.session_factory() as db:
+            db.add(AIDraft(candidate_id=1, job_id=1, task="summary", content="已核对的候选人摘要"))
+            db.add(Candidate(name="其他候选人"))
+            db.commit()
+        template = Document()
+        template.add_paragraph("候选人：{{姓名}}")
+        template.add_paragraph("摘要：{{AI候选人摘要}}")
+        output = BytesIO()
+        template.save(output)
+        uploaded = self.client.post(
+            "/api/v1/document-templates", data={"name": "含摘要的模板"},
+            files={"file": ("summary.docx", output.getvalue())},
+        )
+        self.assertEqual(uploaded.status_code, 201)
+        body = {"template_id": uploaded.json()["id"], "candidate_id": 1, "job_id": 1}
+        self.assertIn("AI候选人摘要", self.client.post(
+            "/api/v1/generated-documents/preview", json=body,
+        ).json()["missing_fields"])
+        body["ai_summary_draft_id"] = 1
+        self.assertEqual(self.client.post(
+            "/api/v1/generated-documents/preview", json=body,
+        ).json()["missing_fields"], [])
+        generated = self.client.post("/api/v1/generated-documents", json=body)
+        self.assertEqual(generated.status_code, 201)
+        downloaded = self.client.get(
+            f"/api/v1/generated-documents/{generated.json()['id']}/download"
+        )
+        filled = Document(BytesIO(downloaded.content))
+        self.assertIn("已核对的候选人摘要", filled.paragraphs[1].text)
+        builtin_id = self.client.get("/api/v1/document-templates").json()[0]["id"]
+        builtin = self.client.post("/api/v1/generated-documents", json={
+            **body, "template_id": builtin_id, "allow_blank_fields": True,
+        })
+        self.assertEqual(builtin.status_code, 201)
+        builtin_file = self.client.get(
+            f"/api/v1/generated-documents/{builtin.json()['id']}/download"
+        )
+        builtin_text = "\n".join(p.text for p in Document(BytesIO(builtin_file.content)).paragraphs)
+        self.assertIn("已核对的候选人摘要", builtin_text)
+        body["candidate_id"] = 2
+        self.assertEqual(self.client.post("/api/v1/generated-documents/preview", json=body).status_code, 422)
 
 
 if __name__ == "__main__":

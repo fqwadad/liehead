@@ -23,6 +23,7 @@ class DocumentGenerateRequest(BaseModel):
     candidate_id: int
     job_id: int
     recommendation_reason: str | None = Field(default=None, max_length=5000)
+    ai_summary_draft_id: int | None = Field(default=None, gt=0)
     allow_blank_fields: bool = False
 
 

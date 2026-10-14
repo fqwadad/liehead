@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import DATA_DIR, get_db
-from app.models import Candidate, DocumentTemplate, GeneratedDocument, Job, Recommendation, StageHistory
+from app.models import AIDraft, Candidate, DocumentTemplate, GeneratedDocument, Job, Recommendation, StageHistory
 from app.schemas.document import (
     DocumentGenerateRequest, DocumentPreviewRead, DocumentTemplateRead,
     DocumentTemplateUpdate, GeneratedDocumentRead, RecommendationCreate, RecommendationRead,
@@ -62,6 +62,18 @@ def document_inputs(db: Session, request: DocumentGenerateRequest):
         raise HTTPException(status_code=404, detail="岗位不存在")
     item = get_template(db, request.template_id, require_active=True)
     return item, candidate, job
+
+
+def selected_summary(db: Session, request: DocumentGenerateRequest) -> str | None:
+    if request.ai_summary_draft_id is None:
+        return None
+    draft = db.get(AIDraft, request.ai_summary_draft_id)
+    if (
+        draft is None or draft.deleted_at is not None or draft.task != "summary"
+        or draft.candidate_id != request.candidate_id
+    ):
+        raise HTTPException(status_code=422, detail="请选择当前候选人的有效摘要草稿")
+    return draft.content
 
 
 @router.get("", response_model=list[DocumentTemplateRead], summary="列出 Word 模板")
@@ -167,7 +179,7 @@ def preview_document(
 ):
     item, candidate, job = document_inputs(db, request)
     document = template_document(item, data_dir)
-    values = field_values(candidate, job, request.recommendation_reason)
+    values = field_values(candidate, job, request.recommendation_reason, selected_summary(db, request))
     return DocumentPreviewRead(fields=template_fields(document), missing_fields=missing_fields(document, values))
 
 
@@ -178,7 +190,7 @@ def generate_document(
 ):
     item, candidate, job = document_inputs(db, request)
     document = template_document(item, data_dir)
-    values = field_values(candidate, job, request.recommendation_reason)
+    values = field_values(candidate, job, request.recommendation_reason, selected_summary(db, request))
     missing = missing_fields(document, values)
     if missing and not request.allow_blank_fields:
         raise HTTPException(status_code=422, detail="请补充或确认留空：" + "、".join(missing))

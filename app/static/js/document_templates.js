@@ -5,8 +5,11 @@ const documentList = document.getElementById("document-list");
 const candidateSelect = document.getElementById("document-candidate");
 const jobSelect = document.getElementById("document-job");
 const templateSelect = document.getElementById("document-template");
+const summarySelect = document.getElementById("document-summary");
+const summaryPreview = document.getElementById("document-summary-preview");
 const generateButton = document.getElementById("document-submit");
 let candidates = [];
+let summaries = new Map();
 
 function showMessage(target, text, type = "") {
     target.hidden = false;
@@ -92,13 +95,49 @@ async function loadChoices() {
         candidateSelect.value = requestedId;
         chooseCandidateJob();
     }
+    const transferred = sessionStorage.getItem("liehead-recommendation-draft");
+    if (transferred) {
+        sessionStorage.removeItem("liehead-recommendation-draft");
+        try {
+            const draft = JSON.parse(transferred);
+            if (draft.candidate_id && candidates.some(item => String(item.id) === draft.candidate_id)) {
+                candidateSelect.value = draft.candidate_id;
+                chooseCandidateJob();
+            }
+            if (draft.job_id && jobs.some(item => String(item.id) === draft.job_id)) jobSelect.value = draft.job_id;
+            document.getElementById("document-reason").value = String(draft.reason || "").slice(0, 5000);
+            showMessage(documentMessage, "AI 草稿已带入推荐理由，请核对并修改后再生成文件。", "success");
+        } catch {
+            showMessage(documentMessage, "草稿传递失败，请手动复制推荐理由。", "error");
+        }
+    }
 }
 
 function chooseCandidateJob() {
     const candidate = candidates.find(item => String(item.id) === candidateSelect.value);
     if (candidate?.job_id) jobSelect.value = String(candidate.job_id);
+    loadSummaries().catch(error => showMessage(documentMessage, error.message, "error"));
     loadDocuments().catch(error => showMessage(documentMessage, error.message, "error"));
 }
+
+async function loadSummaries() {
+    const candidateId = candidateSelect.value;
+    summarySelect.length = 1;
+    summarySelect.value = "";
+    summaryPreview.value = "";
+    summaries = new Map();
+    if (!candidateId) return;
+    const drafts = await apiJson(`/api/v1/ai/drafts?candidate_id=${encodeURIComponent(candidateId)}`);
+    if (candidateSelect.value !== candidateId) return;
+    for (const draft of drafts.filter(item => item.task === "summary")) {
+        summaries.set(String(draft.id), draft);
+        option(summarySelect, draft.id, `#${draft.id} · ${draft.updated_at.replace("T", " ").slice(0, 16)} · ${draft.content.slice(0, 30).replace(/\s+/g, " ")}`);
+    }
+}
+
+summarySelect.addEventListener("change", () => {
+    summaryPreview.value = summaries.get(summarySelect.value)?.content || "";
+});
 
 async function loadDocuments() {
     const params = candidateSelect.value ? `?candidate_id=${encodeURIComponent(candidateSelect.value)}` : "";
@@ -232,7 +271,8 @@ document.getElementById("document-form").addEventListener("submit", async event 
     event.preventDefault();
     const body = {
         template_id: Number(templateSelect.value), candidate_id: Number(candidateSelect.value),
-        job_id: Number(jobSelect.value), recommendation_reason: document.getElementById("document-reason").value.trim() || null
+        job_id: Number(jobSelect.value), recommendation_reason: document.getElementById("document-reason").value.trim() || null,
+        ai_summary_draft_id: summarySelect.value ? Number(summarySelect.value) : null
     };
     generateButton.disabled = true;
     try {

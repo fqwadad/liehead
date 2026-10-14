@@ -418,11 +418,19 @@ GET /api/v1/ai/config
 PUT /api/v1/ai/config
 DELETE /api/v1/ai/config
 POST /api/v1/ai/draft
+GET /api/v1/ai/drafts?candidate_id={candidate_id}
+POST /api/v1/ai/drafts
+PUT /api/v1/ai/drafts/{draft_id}
+DELETE /api/v1/ai/drafts/{draft_id}
 ```
 
 查看返回 `configured`、`base_url`、`model`、`key_configured`、`source`，不返回 API Key。保存请求体包含 `base_url`、`model`、`api_key`；已有密钥时 `api_key` 可留空以保留旧值。清除网页配置后恢复环境变量配置。
 
 草稿接口请求体：`task` 为 `summary`、`match` 或 `recommendation`，另传 `candidate_text`、可选 `job_text` 和 `consent: true`。必须带 `X-LieHead-Request: ai-draft`，否则拒绝。除摘要外均需岗位要求。用户在 AI 助手页确认后才调用；返回文字草稿，不自动保存或更改候选人进度。
+
+AI 助手页可从本地候选人和最新简历文字、岗位详情载入可编辑输入框；这一载入过程不调用模型。核对后的推荐理由可经同一浏览器标签页临时带入推荐资料表单，读取后立即从 `sessionStorage` 清除，不会自动生成文件、发送或更新进度。
+
+本地草稿接口不调用模型。保存请求体包含可选的 `candidate_id`、`job_id`，`task`（`summary`/`match`/`recommendation`）和人工核对后的 `content`；只保存草稿内容与关联 ID，不保存发送给模型的原始简历或 JD 输入。列表最多返回最近 100 条，可按候选人筛选；移除采用软删除。
 
 ### 测试模型连接
 
@@ -570,7 +578,7 @@ POST   /api/v1/recommendations
 
 导入模板使用 `multipart/form-data` 的 `name` 和 `file` 字段，接受最大 5 MB 的 `.docx`。内置模板不可删除；自定义模板删除后不再显示，已生成的文件仍可下载。`PATCH` 可修改 `name` 或 `is_active`。
 
-预览与生成的 JSON 请求体包含 `template_id`、`candidate_id`、`job_id`、可选的 `recommendation_reason`；生成时还可传 `allow_blank_fields`。预览返回模板字段和缺失字段。若有缺失字段而未明确允许留空，生成接口返回 `422`。生成成功返回文件记录，再通过下载接口获取 DOCX。备份 ZIP 同时包含已上传模板和已生成文件。
+预览与生成的 JSON 请求体包含 `template_id`、`candidate_id`、`job_id`、可选的 `recommendation_reason` 和 `ai_summary_draft_id`；生成时还可传 `allow_blank_fields`。内置模板和包含 `{{AI候选人摘要}}` 的自定义模板支持摘要字段；只有明确选择当前候选人已保存的摘要草稿，才会填入内容。其他候选人、非摘要或已移除的草稿返回 `422`。预览返回模板字段和缺失字段。若有缺失字段而未明确允许留空，生成接口返回 `422`。生成成功返回文件记录，再通过下载接口获取 DOCX。备份 ZIP 同时包含已上传模板和已生成文件。
 
 确认发送请求体：`document_id`、`channel`（实际发送方式）、可选 `note`、`update_stage`（默认 `false`）。仅登记实际已发生的发送行为，接口不代发。若选择更新进度，只有候选人仍处于待沟通、沟通中、待推荐或已推荐时才可自动联动；后续/结束阶段需单独调整。重复登记同一文件返回 `409`。
 

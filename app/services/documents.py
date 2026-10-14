@@ -61,6 +61,8 @@ def builtin_document() -> DocxDocument:
     document.add_heading("候选人概况", level=1)
     for label in ("当前公司", "当前职位", "工作年限", "学历", "城市", "当前薪资", "期望薪资"):
         document.add_paragraph(f"{label}：{{{{{label}}}}}")
+    document.add_heading("候选人摘要", level=1)
+    document.add_paragraph("{{AI候选人摘要}}")
     document.add_heading("目标岗位", level=1)
     document.add_paragraph("{{目标岗位}} · {{岗位地点}} · {{岗位薪资}}")
     document.add_heading("推荐说明", level=1)
@@ -97,7 +99,7 @@ def template_fields(document: DocxDocument) -> list[str]:
     return list(found)
 
 
-def field_values(candidate, job, recommendation_reason: str | None) -> dict[str, str]:
+def field_values(candidate, job, recommendation_reason: str | None, ai_summary: str | None = None) -> dict[str, str]:
     def value(item):
         return "" if item is None else str(item).strip()
 
@@ -111,7 +113,7 @@ def field_values(candidate, job, recommendation_reason: str | None) -> dict[str,
         "学历": value(candidate.education), "当前薪资": value(candidate.current_salary),
         "期望薪资": value(candidate.expected_salary), "目标岗位": value(job.title),
         "岗位地点": value(job.location), "岗位薪资": value(job.salary_range),
-        "推荐理由": value(recommendation_reason), "AI候选人摘要": "",
+        "推荐理由": value(recommendation_reason), "AI候选人摘要": value(ai_summary),
     }
 
 

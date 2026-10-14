@@ -1,6 +1,7 @@
 from typing import Literal
+from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AIConfigRead(BaseModel):
@@ -31,3 +32,21 @@ class AIDraftRequest(BaseModel):
 
 class AIDraftRead(BaseModel):
     draft: str
+
+
+AIDraftTask = Literal["summary", "match", "recommendation"]
+
+
+class AIDraftSave(BaseModel):
+    candidate_id: int | None = Field(default=None, gt=0)
+    job_id: int | None = Field(default=None, gt=0)
+    task: AIDraftTask
+    content: str = Field(min_length=1, max_length=20000)
+
+
+class AIDraftSavedRead(AIDraftSave):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime
