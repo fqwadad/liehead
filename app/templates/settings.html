@@ -40,7 +40,7 @@ $env:LIEHEAD_AI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Passw
 
 <section class="panel ai-settings-panel backup-panel">
     <h2>数据备份</h2>
-      <p>备份包含候选人、岗位、进度、推荐和文件整理记录，以及已上传的简历、Word 模板与生成文件。文件保存在本机 <code>data/backups/</code>，可下载后另存到移动硬盘或其他安全位置。</p>
+      <p>备份包含候选人、岗位、进度、推荐和文件整理记录，以及已上传的简历、Word 模板与生成文件。默认保存在本机 <code>data/backups/</code>；若设置了 <code>LIEHEAD_DATA_DIR</code>，则保存在该目录下的 <code>backups/</code>。可下载后另存到移动硬盘或其他安全位置。</p>
     <button id="backup-create-button" class="primary-button" type="button">立即备份</button>
     <div id="backup-message" class="form-message" role="status" hidden></div>
     <h3>已有备份</h3>

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
@@ -7,8 +8,18 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 # 项目根目录
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
-# 数据目录
-DATA_DIR = PROJECT_DIR / "data"
+def select_data_dir(project_dir: Path, configured: str | None) -> Path:
+    """默认保持开发数据路径；显式配置时要求绝对路径，避免随工作目录漂移。"""
+    if configured is None or not configured.strip():
+        return project_dir / "data"
+    path = Path(configured).expanduser()
+    if not path.is_absolute():
+        raise ValueError("LIEHEAD_DATA_DIR 必须是绝对路径")
+    return path.resolve()
+
+
+# 安装/打包入口可预先设置 LIEHEAD_DATA_DIR；现有项目默认路径不变。
+DATA_DIR = select_data_dir(PROJECT_DIR, os.environ.get("LIEHEAD_DATA_DIR"))
 
 # 如果 data 文件夹不存在，就自动创建
 DATA_DIR.mkdir(parents=True, exist_ok=True)
