@@ -6,7 +6,7 @@ import zipfile
 from contextlib import closing
 from pathlib import Path
 
-from app.services.backup import BackupError, create_backup, get_backup_path, list_backups
+from app.services.backup import BackupError, create_backup, get_backup_path, list_backups, restore_backup
 
 
 class BackupTests(unittest.TestCase):
@@ -87,6 +87,44 @@ class BackupTests(unittest.TestCase):
                 self.assertEqual(archive.read("data/templates/example.docx"), b"template")
                 self.assertEqual(archive.read("data/generated/result.docx"), b"result")
                 self.assertEqual(json.loads(archive.read("manifest.json"))["format_version"], 2)
+
+    def test_offline_restore_keeps_previous_data_and_local_config(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data_dir, resume = self._sample_data(folder)
+            info = create_backup(data_dir, data_dir / "backups")
+            resume.write_text("修改后的简历", encoding="utf-8")
+            (data_dir / "ai-config.bin").write_bytes(b"encrypted-local-config")
+            previous = restore_backup(data_dir / "backups" / info.filename, data_dir)
+            self.assertEqual(resume.read_text(encoding="utf-8"), "候选人简历")
+            self.assertEqual((previous / "candidates/1/resumes/resume.txt").read_text(encoding="utf-8"), "修改后的简历")
+            self.assertEqual((data_dir / "ai-config.bin").read_bytes(), b"encrypted-local-config")
+            self.assertTrue((data_dir / "backups" / info.filename).is_file())
+
+    def test_restore_rejects_traversal_without_changing_data(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data_dir, resume = self._sample_data(folder)
+            malicious = Path(folder) / "bad.zip"
+            with zipfile.ZipFile(malicious, "w") as archive:
+                archive.writestr("manifest.json", json.dumps({"format_version": 2}))
+                archive.writestr("data/liehead.db", (data_dir / "liehead.db").read_bytes())
+                archive.writestr("data/../outside.txt", "bad")
+            with self.assertRaisesRegex(BackupError, "不安全"):
+                restore_backup(malicious, data_dir)
+            self.assertEqual(resume.read_text(encoding="utf-8"), "候选人简历")
+
+    def test_restore_rejects_missing_referenced_attachment(self):
+        with tempfile.TemporaryDirectory() as folder:
+            data_dir, resume = self._sample_data(folder)
+            info = create_backup(data_dir, data_dir / "backups")
+            original = data_dir / "backups" / info.filename
+            incomplete = Path(folder) / "incomplete.zip"
+            with zipfile.ZipFile(original) as source, zipfile.ZipFile(incomplete, "w") as target:
+                for entry in source.infolist():
+                    if entry.filename != "data/candidates/1/resumes/resume.txt":
+                        target.writestr(entry.filename, source.read(entry))
+            with self.assertRaisesRegex(BackupError, "缺少数据库引用的附件"):
+                restore_backup(incomplete, data_dir)
+            self.assertEqual(resume.read_text(encoding="utf-8"), "候选人简历")
 
 
 if __name__ == "__main__":
